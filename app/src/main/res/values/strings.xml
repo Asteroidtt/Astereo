@@ -4,6 +4,74 @@
     <string name="now_playing">Pilih media untuk mulai memutar</string>
     <string name="open_file">Buka file</string>
     <string name="equalizer">Equalizer</string>
+    <string name="settings">Pengaturan</string>
+    <string name="back">Kembali</string>
+    <string name="playback_settings">PEMUTARAN</string>
+    <string name="double_tap_skip_duration">Durasi lewati ketuk dua kali</string>
+    <string name="skip_seconds_value">%1$d detik</string>
+    <string name="custom">Kustom…</string>
+    <string name="custom_skip_title">Durasi kustom (1–60 detik)</string>
+    <string name="remember_last_play">Lanjutkan pemutaran terakhir</string>
+    <string name="audio_settings">AUDIO</string>
+    <string name="audio_channel">Audio Channel</string>
+    <string name="audio_channel_mode_summary">%1$s</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_mono">Mono</string>
+    <string name="channel_swap">Swap L/R</string>
+    <string name="channel_left_only">Left Only</string>
+    <string name="channel_right_only">Right Only</string>
+    <string name="channel_mode_applied">Audio channel: %1$s</string>
+    <string name="search">Cari</string>
+    <string name="search_media">Cari audio atau video</string>
+    <string name="clear_search">Hapus pencarian</string>
+    <string name="media_thumbnail">Pratinjau media</string>
+    <string name="media_all">Semua</string>
+    <string name="media_not_found">Media tidak ditemukan</string>
+    <string name="folder">Folder</string>
+    <string name="internal_storage">Internal</string>
+    <string name="no_folders">Tidak ada folder media.</string>
+    <string name="no_folder_media">Folder ini tidak memiliki media.</string>
+    <string name="folder_back">Kembali ke daftar folder</string>
+    <string name="play_all">Putar Semua</string>
+    <string name="leave_playlist_title">Keluar dari Playlist?</string>
+    <string name="leave_playlist_message">Keluar dari folder "%1$s" dan kembali ke daftar utama?</string>
+    <string name="cancel">Batal</string>
+    <string name="leave">Keluar</string>
+    <string name="leave_playlist">Keluar dari Playlist</string>
+    <string name="open_file_description">Buka File</string>
+    <string name="parametric_equalizer">Parametric Equalizer</string>
+    <string name="peq_description">Pengaturan equalizer tersimpan di perangkat</string>
+    <string name="peq_on">PEQ aktif</string>
+    <string name="preset">Preset</string>
+    <string name="preamp">Pre-amp</string>
+    <string name="peq_global_gain">Global Gain</string>
+    <string name="peq_curve_description">Grafik respons PEQ. Geser titik bernomor untuk mengubah frekuensi dan gain.</string>
+    <string name="peq_band_number">Band %1$d</string>
+    <string name="peq_gain_label">Gain</string>
+    <string name="peq_frequency_label">Freq</string>
+    <string name="peq_q_label">Q</string>
+    <string name="increase_gain">Naikkan gain</string>
+    <string name="decrease_gain">Turunkan gain</string>
+    <string name="increase_frequency">Naikkan frekuensi</string>
+    <string name="decrease_frequency">Turunkan frekuensi</string>
+    <string name="increase_q">Naikkan Q</string>
+    <string name="decrease_q">Turunkan Q</string>
+    <string name="peq_bands">10 BAND</string>
+    <string name="q_factor_value">Q %1$.1f</string>
+    <string name="reset">Reset</string>
+    <string name="save_preset">Simpan Preset</string>
+    <string name="preset_saved">Preset tersimpan sebagai Kustom</string>
+    <string name="flat">Flat</string>
+    <string name="bass_boost">Bass Boost</string>
+    <string name="vocal">Vocal</string>
+    <string name="treble">Treble</string>
+    <string name="custom_preset">Custom</string>
+    <string name="resume_title">Lanjutkan Memutar</string>
+    <string name="resume_button">Lanjutkan</string>
+    <string name="resume_position">Berhenti di %1$s</string>
+    <string name="resumed_from">Dilanjutkan dari %1$s</string>
+    <string name="start_over">Mulai Ulang</string>
+    <string name="resume_unavailable">File terakhir tidak dapat dibuka. Pilih file kembali.</string>
     <string name="local_media">Media lokal</string>
     <string name="media_permission_denied">Izin media belum diberikan. Anda tetap dapat membuka file secara manual.</string>
     <string name="media_scan_error">Media tidak dapat dipindai. Periksa izin penyimpanan.</string>
@@ -28,6 +96,9 @@
     <string name="back_to_list">Kembali ke daftar media</string>
     <string name="select_tracks">Pilih trek audio atau subtitle</string>
     <string name="more_options">Opsi lainnya</string>
+    <string name="player_options_title">Opsi pemutar</string>
+    <string name="audio_info_format">%1$s • %2$s</string>
+    <string name="audio_cover">Sampul album</string>
     <string name="rewind_10_seconds">Mundur 10 detik</string>
     <string name="forward_10_seconds">Maju 10 detik</string>
     <string name="play_pause">Putar atau jeda</string>
@@ -47,6 +118,7 @@
     <string name="seek_back_indicator">-10s</string>
     <string name="seek_forward_indicator">+10s</string>
     <string name="seek_indicator_format">%1$s%2$ds</string>
+    <string name="seek_preview_format">%1$s\n%2$s%3$s</string>
     <string name="track_audio">Audio: %1$s%2$s</string>
     <string name="track_subtitle">Subtitle: %1$s%2$s</string>
     <string name="track_active_suffix"> (aktif)</string>
@@ -71,4 +143,22 @@
     <string name="playback_speed">Kecepatan pemutaran</string>
     <string name="start">Mulai</string>
     <string name="unknown_file_type">Format tidak diketahui</string>
+    <string-array name="peq_presets">
+        <item>@string/flat</item>
+        <item>@string/bass_boost</item>
+        <item>@string/vocal</item>
+        <item>@string/treble</item>
+        <item>@string/custom_preset</item>
+    </string-array>
+    <string-array name="audio_channel_modes">
+        <item>@string/channel_stereo</item>
+        <item>@string/channel_mono</item>
+        <item>@string/channel_swap</item>
+        <item>@string/channel_left_only</item>
+        <item>@string/channel_right_only</item>
+    </string-array>
+    <plurals name="folder_media_count">
+        <item quantity="one">%1$d media</item>
+        <item quantity="other">%1$d media</item>
+    </plurals>
 </resources>

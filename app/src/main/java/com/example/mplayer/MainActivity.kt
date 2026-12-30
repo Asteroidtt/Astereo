@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -22,13 +23,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.NumberPicker
-import android.widget.PopupMenu
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,11 +37,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
-import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as PlayerMediaItem
@@ -53,12 +53,15 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerControlView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
@@ -70,7 +73,7 @@ import kotlinx.coroutines.withContext
 @UnstableApi
 class MainActivity : AppCompatActivity() {
     private companion object {
-        const val DOUBLE_TAP_SEEK_MS = 10_000L
+        const val TAB_FOLDER = 3
         const val SEEK_TAP_SEQUENCE_TIMEOUT_MS = 1_000L
         const val MAX_SEEK_TAP_COUNT = 1_000
         const val SEEK_INDICATOR_VISIBLE_MS = 600L
@@ -87,6 +90,13 @@ class MainActivity : AppCompatActivity() {
         val action: TrackAction = TrackAction.SELECT,
     )
 
+    private data class ResolvedMediaMetadata(
+        val title: String,
+        val mimeType: String?,
+        val isVideo: Boolean,
+        val artworkData: ByteArray?,
+    )
+
     private enum class TrackAction {
         SELECT,
         DISABLE_SUBTITLES,
@@ -100,19 +110,33 @@ class MainActivity : AppCompatActivity() {
         SEEK,
     }
 
+    private lateinit var appRoot: FrameLayout
     private lateinit var rootContent: LinearLayout
     private lateinit var topBar: View
     private lateinit var playerContainer: FrameLayout
     private lateinit var playerView: androidx.media3.ui.PlayerView
+    private lateinit var audioCoverCard: MaterialCardView
+    private lateinit var audioCoverView: ImageView
     private lateinit var nowPlaying: TextView
+    private lateinit var audioInfo: TextView
     private lateinit var playerDivider: View
     private lateinit var emptyState: TextView
+    private lateinit var resumeCard: View
+    private lateinit var resumeMediaTitle: TextView
+    private lateinit var resumePosition: TextView
+    private lateinit var resumeProgress: android.widget.ProgressBar
+    private lateinit var openFileFab: com.google.android.material.floatingactionbutton.FloatingActionButton
     private lateinit var controllerTopBar: View
     private lateinit var controllerBottomBar: View
     private lateinit var mediaAdapter: MediaAdapter
     private lateinit var mediaTabs: TabLayout
     private lateinit var mediaList: RecyclerView
-    private lateinit var aspectRatioButton: Button
+    private lateinit var mediaSearchContainer: View
+    private lateinit var mediaSearch: EditText
+    private lateinit var clearSearchButton: ImageButton
+    private lateinit var folderToolbar: View
+    private lateinit var currentFolderTitle: TextView
+    private lateinit var aspectRatioButton: TextView
     private lateinit var titleText: TextView
     private lateinit var gestureOverlay: FrameLayout
     private lateinit var brightnessIndicator: View
@@ -166,24 +190,42 @@ class MainActivity : AppCompatActivity() {
                     .cancel()
                 indicator.animate()
                     .alpha(0f)
+                    .scaleX(0.9f)
+                    .scaleY(0.9f)
                     .setDuration(SEEK_INDICATOR_FADE_OUT_MS)
                     .withEndAction {
                         indicator.visibility = View.GONE
+                        indicator.alpha = 1f
+                        indicator.scaleX = 1f
+                        indicator.scaleY = 1f
                         updateGestureOverlayVisibility()
                     }
                     .start()
             }
         }
     }
-    private var mediaItems: List<MediaItemModel> = emptyList()
+    private var allMediaList: List<MediaItemModel> = emptyList()
+    private var searchQuery = ""
     private var displayedItems: List<MediaItemModel> = emptyList()
+    private var filteredFolderList: List<MediaFolderModel> = emptyList()
+    private var currentFolderMediaList: List<MediaItemModel> = emptyList()
+    private var currentFolder: MediaFolderModel? = null
+    private var isInsideFolderView = false
     private var scanError: String? = null
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var pendingDocument: Uri? = null
+    private var playbackRequestId = 0
+    private var artworkMetadataRequestKey: String? = null
+    private var audioCoverLoadKey: String? = null
     private var isFullscreen = false
     private var aspectRatioMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-    private val equalizerGains = FloatArray(PlaybackService.EQUALIZER_FREQUENCIES.size)
+    private val playbackProgressStore by lazy {
+        PlaybackProgressStore(this)
+    }
+    private val preferences by lazy {
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+    }
     private lateinit var fullscreenBackCallback: OnBackPressedCallback
 
     private val permissionRequest = registerForActivityResult(
@@ -213,17 +255,37 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        appRoot = findViewById(R.id.app_root)
         rootContent = findViewById(R.id.main_content)
+        appRoot.post { applyResponsiveLayout() }
         topBar = findViewById(R.id.top_bar)
         playerContainer = findViewById(R.id.player_container)
         playerView = findViewById(R.id.player_view)
+        playerView.setControllerShowTimeoutMs(3_000)
+        playerView.setControllerHideOnTouch(true)
+        initializeAudioCover()
         controllerTopBar = requireNotNull(playerView.findViewById(R.id.exo_top_bar))
         controllerBottomBar = requireNotNull(playerView.findViewById(R.id.exo_bottom_bar))
         nowPlaying = findViewById(R.id.now_playing)
+        audioInfo = findViewById(R.id.audio_info)
         playerDivider = findViewById(R.id.player_divider)
         emptyState = findViewById(R.id.empty_state)
+        resumeCard = findViewById(R.id.resume_card)
+        resumeMediaTitle = findViewById(R.id.resume_media_title)
+        resumePosition = findViewById(R.id.resume_position)
+        resumeProgress = findViewById(R.id.resume_progress)
+        openFileFab = findViewById(R.id.fabOpenFile)
         mediaTabs = findViewById(R.id.media_tabs)
         mediaList = findViewById(R.id.media_list)
+        mediaSearchContainer = findViewById(R.id.media_search_container)
+        mediaSearch = findViewById(R.id.media_search)
+        clearSearchButton = findViewById(R.id.clear_search)
+        folderToolbar = findViewById(R.id.folder_toolbar)
+        currentFolderTitle = findViewById(R.id.current_folder_title)
+        updateResumeCard()
+        findViewById<View>(R.id.resume_button).setOnClickListener {
+            resumeLastPlayback()
+        }
         aspectRatioButton = playerView.findViewById(R.id.btn_aspect_ratio)
         titleText = playerView.findViewById(R.id.tv_video_title)
         gestureOverlay = findViewById(R.id.gesture_overlay)
@@ -240,7 +302,8 @@ class MainActivity : AppCompatActivity() {
         speedBoostIndicator = findViewById(R.id.speed_boost_indicator)
         unlockButton = findViewById(R.id.btn_unlock)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        mediaAdapter = MediaAdapter(::playMediaAt)
+        mediaAdapter = MediaAdapter(::playMediaAt, ::openFolderAt)
+        mediaAdapter.updateProgress(playbackProgressStore.getAllProgress(), notify = false)
         aspectRatioButton.setOnClickListener { toggleAspectRatio() }
         playerView.setFullscreenButtonClickListener { fullscreen -> toggleFullscreen(fullscreen) }
         updateAspectRatioButton()
@@ -248,7 +311,7 @@ class MainActivity : AppCompatActivity() {
         playerView.findViewById<View>(R.id.btn_track_selector)
             .setOnClickListener { showTrackSelector() }
         playerView.findViewById<View>(R.id.btn_more_options)
-            .setOnClickListener { showMoreOptions(it) }
+            .setOnClickListener { showMoreOptions() }
         playerView.findViewById<View>(R.id.btn_lock)
             .setOnClickListener { setScreenLocked(true) }
         playerView.findViewById<View>(R.id.btn_speed)
@@ -294,12 +357,22 @@ class MainActivity : AppCompatActivity() {
 
         fullscreenBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                toggleFullscreen()
+                when {
+                    isFullscreen -> toggleFullscreen()
+                    isInsideFolderView -> requestExitFolderView()
+                }
             }
         }
         onBackPressedDispatcher.addCallback(this, fullscreenBackCallback)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         installControllerInsetsListeners()
         ViewCompat.setOnApplyWindowInsetsListener(rootContent) { view, windowInsets ->
             val safeInsets = if (isFullscreen) {
@@ -310,19 +383,41 @@ class MainActivity : AppCompatActivity() {
                         WindowInsetsCompat.Type.displayCutout(),
                 )
             }
+            val horizontalPadding = if (isFullscreen) 0 else {
+                resources.getDimensionPixelSize(R.dimen.main_horizontal_padding)
+            }
+            val topPadding = if (isFullscreen) 0 else {
+                resources.getDimensionPixelSize(R.dimen.main_top_padding)
+            }
             view.setPadding(
-                dp(14) + safeInsets.left,
-                dp(8) + safeInsets.top,
-                dp(14) + safeInsets.right,
-                safeInsets.bottom,
+                horizontalPadding + safeInsets.left,
+                topPadding + safeInsets.top,
+                horizontalPadding + safeInsets.right,
+                0,
             )
+            mediaList.setPadding(
+                mediaList.paddingLeft,
+                mediaList.paddingTop,
+                mediaList.paddingRight,
+                dp(4) + safeInsets.bottom + dp(80),
+            )
+            (openFileFab.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.bottomMargin = dp(16) + safeInsets.bottom
+                openFileFab.layoutParams = params
+            }
             windowInsets
         }
 
-        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.audio))
+        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.media_all))
         mediaTabs.addTab(mediaTabs.newTab().setText(R.string.video))
+        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.audio))
+        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.folder))
         mediaTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
+                if (isInsideFolderView && tab.position != TAB_FOLDER) {
+                    mediaTabs.getTabAt(TAB_FOLDER)?.select()
+                    return
+                }
                 renderSelectedMedia()
             }
 
@@ -335,13 +430,33 @@ class MainActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = mediaAdapter
         }
-        findViewById<MaterialButton>(R.id.open_file).setOnClickListener {
-            openDocument.launch(arrayOf("audio/*", "video/*"))
+        mediaSearch.doAfterTextChanged { editable ->
+            searchQuery = editable?.toString().orEmpty()
+            clearSearchButton.visibility =
+                if (searchQuery.isEmpty()) View.GONE else View.VISIBLE
+            renderSelectedMedia()
         }
-        findViewById<MaterialButton>(R.id.equalizer).setOnClickListener {
-            showEqualizer()
+        clearSearchButton.setOnClickListener {
+            mediaSearch.text?.clear()
+        }
+        findViewById<View>(R.id.folder_back_button).setOnClickListener {
+            requestExitFolderView()
+        }
+        findViewById<View>(R.id.play_folder_button).setOnClickListener {
+            playFolderAt(0)
+        }
+        openFileFab.setOnClickListener {
+            if (isInsideFolderView) {
+                requestExitFolderView()
+            } else {
+                openDocument.launch(arrayOf("audio/*", "video/*"))
+            }
+        }
+        findViewById<View>(R.id.settings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
         ViewCompat.requestApplyInsets(rootContent)
+        updateFolderControls()
 
         connectToPlaybackService()
         ensureMediaPermissions()
@@ -358,11 +473,196 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    override fun onPause() {
+        saveLastPlayback()
+        saveCurrentMediaProgress()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::resumeCard.isInitialized) updateResumeCard()
+        refreshMediaProgress()
+        if (::audioInfo.isInitialized) {
+            updateAudioPlayerMetadata(controller?.currentMediaItem)
+        }
+    }
+
+    override fun onStop() {
+        saveLastPlayback()
+        saveCurrentMediaProgress()
+        super.onStop()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyResponsiveLayout()
+        appRoot.post { applyResponsiveLayout() }
         rootContent.requestLayout()
         playerContainer.requestLayout()
         playerView.requestLayout()
+        ViewCompat.requestApplyInsets(rootContent)
+    }
+
+    private fun applyResponsiveLayout() {
+        if (!::appRoot.isInitialized || !::rootContent.isInitialized) return
+        val availableWidth = appRoot.width
+        if (availableWidth > 0) {
+            val maxContentWidth = resources.getDimensionPixelSize(R.dimen.main_content_max_width)
+            val contentWidth = if (isFullscreen) availableWidth else {
+                minOf(availableWidth, maxContentWidth)
+            }
+            val contentParams = rootContent.layoutParams as FrameLayout.LayoutParams
+            contentParams.width = contentWidth
+            contentParams.gravity =
+                android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+            rootContent.layoutParams = contentParams
+        }
+        topBar.layoutParams = topBar.layoutParams.apply {
+            height = resources.getDimensionPixelSize(R.dimen.top_bar_height)
+        }
+        playerContainer.layoutParams = (playerContainer.layoutParams as LinearLayout.LayoutParams)
+            .apply {
+                if (!isFullscreen) {
+                    height = resources.getDimensionPixelSize(
+                        if (::audioCoverCard.isInitialized &&
+                            audioCoverCard.visibility == View.VISIBLE
+                        ) R.dimen.player_audio_height else R.dimen.player_height,
+                    )
+                    topMargin = resources.getDimensionPixelSize(R.dimen.player_top_margin)
+                }
+            }
+        if (::audioCoverCard.isInitialized) {
+            val coverSize = resources.getDimensionPixelSize(R.dimen.audio_cover_size)
+            audioCoverCard.layoutParams = (audioCoverCard.layoutParams as FrameLayout.LayoutParams)
+                .apply {
+                    width = coverSize
+                    height = coverSize
+                }
+        }
+        mediaSearchContainer.layoutParams =
+            (mediaSearchContainer.layoutParams as LinearLayout.LayoutParams).apply {
+                height = resources.getDimensionPixelSize(R.dimen.search_bar_height)
+                topMargin = resources.getDimensionPixelSize(R.dimen.search_top_margin)
+            }
+    }
+
+    private fun initializeAudioCover() {
+        audioCoverCard = layoutInflater.inflate(
+            R.layout.view_audio_cover,
+            playerView,
+            false,
+        ) as MaterialCardView
+        audioCoverView = audioCoverCard.findViewById(R.id.ivAudioCover)
+        val coverSize = resources.getDimensionPixelSize(R.dimen.audio_cover_size)
+        val controllerIndex = (0 until playerView.childCount).firstOrNull { index ->
+            playerView.getChildAt(index) is PlayerControlView
+        } ?: error("PlayerView controller is missing")
+        val controllerView = playerView.getChildAt(controllerIndex)
+        controllerView.elevation = maxOf(
+            controllerView.elevation,
+            resources.displayMetrics.density * 9f,
+        )
+        playerView.addView(
+            audioCoverCard,
+            controllerIndex,
+            FrameLayout.LayoutParams(coverSize, coverSize, android.view.Gravity.CENTER),
+        )
+    }
+
+    private fun updateAudioCover(mediaItem: PlayerMediaItem?) {
+        val uri = mediaItem?.localConfiguration?.uri
+        val mimeType = mediaItem?.localConfiguration?.mimeType
+        val mediaModel = allMediaList.firstOrNull { it.uri == uri }
+        val hasVideoTrack = controller?.currentTracks?.groups
+            ?.any { it.type == C.TRACK_TYPE_VIDEO } == true
+        val isVideo = mediaModel?.isVideo == true ||
+            mimeType?.startsWith("video/") == true ||
+            hasVideoTrack
+        val isAudio = uri != null && !isVideo
+        if (isAudio && !screenLocked) playerView.showController()
+        updateAudioPlayerMetadata(mediaItem, mediaModel, isVideo)
+        if (uri == null || isVideo) {
+            audioCoverLoadKey = null
+            audioCoverCard.visibility = View.GONE
+            audioCoverView.setImageDrawable(null)
+            applyResponsiveLayout()
+            return
+        }
+
+        val key = uri.toString()
+        if (audioCoverLoadKey == key && audioCoverCard.visibility == View.VISIBLE) return
+        audioCoverLoadKey = key
+        audioCoverCard.visibility = View.VISIBLE
+        audioCoverView.setImageDrawable(null)
+        applyResponsiveLayout()
+        lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                val targetSize = resources.getDimensionPixelSize(R.dimen.audio_cover_size)
+                MediaArtworkLoader.loadArtworkBitmap(this@MainActivity, uri, targetSize)
+                    ?: MediaArtworkLoader.loadAppLogo(this@MainActivity, targetSize)
+            }
+            if (audioCoverLoadKey != key || isDestroyed) {
+                bitmap?.recycle()
+                return@launch
+            }
+            if (bitmap == null) {
+                audioCoverView.setImageResource(R.drawable.ic_audio_placeholder)
+                audioCoverView.imageTintList =
+                    android.content.res.ColorStateList.valueOf(getColor(R.color.accent_cyan))
+            } else {
+                audioCoverView.imageTintList = null
+                audioCoverView.setImageBitmap(bitmap)
+            }
+        }
+    }
+
+    private fun updateAudioPlayerMetadata(
+        mediaItem: PlayerMediaItem?,
+        mediaModel: MediaItemModel? = allMediaList.firstOrNull {
+            it.uri == mediaItem?.localConfiguration?.uri
+        },
+        isVideo: Boolean = mediaModel?.isVideo == true ||
+            mediaItem?.localConfiguration?.mimeType?.startsWith("video/") == true ||
+            controller?.currentTracks?.groups?.any { it.type == C.TRACK_TYPE_VIDEO } == true,
+    ) {
+        val isAudio = mediaItem?.localConfiguration?.uri != null && !isVideo
+        audioInfo.visibility = if (isAudio) View.VISIBLE else View.GONE
+        nowPlaying.gravity = if (isAudio) {
+            android.view.Gravity.CENTER
+        } else {
+            android.view.Gravity.CENTER_VERTICAL
+        }
+        nowPlaying.textSize = if (isAudio) 18f else 16f
+        nowPlaying.ellipsize = if (isAudio) {
+            android.text.TextUtils.TruncateAt.MARQUEE
+        } else {
+            android.text.TextUtils.TruncateAt.END
+        }
+        nowPlaying.isSelected = isAudio
+        if (!isAudio) return
+
+        val artist = mediaItem?.mediaMetadata?.artist?.toString()?.takeIf(String::isNotBlank)
+        val format = mediaModel?.fileType?.takeIf(String::isNotBlank)
+            ?: mediaItem?.localConfiguration?.mimeType
+                ?.substringAfter('/')?.uppercase(Locale.ROOT)
+            ?: getString(R.string.audio)
+        val modeKeys = arrayOf(
+            CHANNEL_MODE_STEREO,
+            CHANNEL_MODE_MONO,
+            CHANNEL_MODE_SWAP,
+            CHANNEL_MODE_LEFT_ONLY,
+            CHANNEL_MODE_RIGHT_ONLY,
+        )
+        val modes = resources.getStringArray(R.array.audio_channel_modes)
+        val savedMode = preferences.getString(PREF_AUDIO_CHANNEL_MODE, CHANNEL_MODE_STEREO)
+        val modeIndex = modeKeys.indexOf(savedMode).coerceAtLeast(0)
+        val artistOrFormat = listOfNotNull(artist, format).distinct().joinToString(" / ")
+        audioInfo.text = getString(
+            R.string.audio_info_format,
+            artistOrFormat,
+            modes[modeIndex],
+        )
     }
 
     private fun connectToPlaybackService() {
@@ -381,15 +681,61 @@ class MainActivity : AppCompatActivity() {
                             showToast(getString(R.string.playback_format_unsupported))
                         }
 
+                        override fun onPositionDiscontinuity(
+                            oldPosition: androidx.media3.common.Player.PositionInfo,
+                            newPosition: androidx.media3.common.Player.PositionInfo,
+                            reason: Int,
+                        ) {
+                            val trackTransition =
+                                reason == androidx.media3.common.Player
+                                    .DISCONTINUITY_REASON_AUTO_TRANSITION ||
+                                    reason == androidx.media3.common.Player
+                                        .DISCONTINUITY_REASON_SEEK ||
+                                    reason == androidx.media3.common.Player
+                                        .DISCONTINUITY_REASON_SKIP
+                            if (!trackTransition ||
+                                oldPosition.mediaItemIndex == newPosition.mediaItemIndex
+                            ) return
+                            saveProgressAtPosition(
+                                mediaController,
+                                oldPosition.mediaItemIndex,
+                                oldPosition.positionMs,
+                            )
+                        }
+
                         override fun onMediaItemTransition(
                             mediaItem: PlayerMediaItem?,
                             reason: Int,
                         ) {
-                            val title = mediaItem?.mediaMetadata?.title
-                                ?: getString(R.string.now_playing)
-                            nowPlaying.text = title
-                            titleText.text = title
-                            updateSpeedButton()
+                            val uri = mediaItem?.localConfiguration?.uri ?: return
+                            playerView.post {
+                                val currentIndex = mediaController.currentMediaItemIndex
+                                val currentItem = mediaController.currentMediaItem ?: return@post
+                                if (currentItem.localConfiguration?.uri != uri) return@post
+                                val title = currentItem.mediaMetadata.title?.toString()
+                                    ?: getString(R.string.now_playing)
+                                nowPlaying.text = title
+                                titleText.text = title
+                                updateSpeedButton()
+                                saveLastPlayback()
+                                saveCurrentMediaProgress()
+                                updateAudioCover(currentItem)
+                                loadMediaMetadataAsync(
+                                    mediaController,
+                                    currentIndex,
+                                    currentItem,
+                                    playbackRequestId,
+                                )
+                            }
+                        }
+
+                        override fun onTracksChanged(tracks: Tracks) {
+                            updateAudioCover(mediaController.currentMediaItem)
+                            saveLastPlayback()
+                        }
+
+                        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                            updateAudioPlayerMetadata(mediaController.currentMediaItem)
                         }
 
                         override fun onPlaybackParametersChanged(
@@ -398,6 +744,15 @@ class MainActivity : AppCompatActivity() {
                             updateSpeedButton()
                         }
                     })
+                    mediaController.currentMediaItem?.let { currentItem ->
+                        updateAudioCover(currentItem)
+                        loadMediaMetadataAsync(
+                            mediaController,
+                            mediaController.currentMediaItemIndex,
+                            currentItem,
+                            playbackRequestId,
+                        )
+                    }
                     pendingDocument?.let { uri ->
                         pendingDocument = null
                         playDocument(uri)
@@ -506,7 +861,7 @@ class MainActivity : AppCompatActivity() {
                 return@launch
             }
             scanError = null
-            mediaItems = result
+            allMediaList = result
             renderSelectedMedia()
         }
     }
@@ -528,18 +883,25 @@ class MainActivity : AppCompatActivity() {
         return items.sortedBy { it.title.lowercase() }
     }
 
+    @Suppress("DEPRECATION")
     private fun queryMedia(collection: Uri, isVideo: Boolean): List<MediaItemModel> {
-        val projection = arrayOf(
+        val projection = mutableListOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.TITLE,
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.DURATION,
         )
+        val hasBucketColumns = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (hasBucketColumns) {
+            projection += MediaStore.MediaColumns.BUCKET_ID
+            projection += MediaStore.MediaColumns.BUCKET_DISPLAY_NAME
+        } else {
+            projection += MediaStore.MediaColumns.DATA
+        }
         val result = mutableListOf<MediaItemModel>()
         contentResolver.query(
-            collection,
-            projection,
+            collection, projection.toTypedArray(),
             null,
             null,
             "${MediaStore.MediaColumns.TITLE} COLLATE NOCASE ASC",
@@ -549,6 +911,21 @@ class MainActivity : AppCompatActivity() {
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.TITLE)
             val mimeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
             val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
+            val bucketIdColumn = if (hasBucketColumns) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_ID)
+            } else {
+                -1
+            }
+            val bucketNameColumn = if (hasBucketColumns) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+            } else {
+                -1
+            }
+            val legacyPathColumn = if (!hasBucketColumns) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+            } else {
+                -1
+            }
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
                 val displayName = cursor.getString(nameColumn).orEmpty()
@@ -565,6 +942,21 @@ class MainActivity : AppCompatActivity() {
                         ?.takeIf(String::isNotBlank)
                         ?.uppercase(Locale.ROOT)
                     ?: getString(R.string.unknown_file_type)
+                val legacyFolder = if (legacyPathColumn >= 0) {
+                    cursor.getString(legacyPathColumn)?.let { java.io.File(it).parentFile }
+                } else {
+                    null
+                }
+                val bucketName = if (bucketNameColumn >= 0) {
+                    cursor.getString(bucketNameColumn)?.takeIf(String::isNotBlank)
+                } else {
+                    legacyFolder?.name?.takeIf(String::isNotBlank)
+                } ?: getString(R.string.internal_storage)
+                val bucketId = if (bucketIdColumn >= 0) {
+                    cursor.getString(bucketIdColumn)?.takeIf(String::isNotBlank)
+                } else {
+                    legacyFolder?.absolutePath?.takeIf(String::isNotBlank)
+                } ?: bucketName
                 result += MediaItemModel(
                     uri = ContentUris.withAppendedId(collection, id),
                     title = title,
@@ -572,6 +964,8 @@ class MainActivity : AppCompatActivity() {
                     mimeType = mimeType,
                     durationMs = cursor.getLong(durationColumn),
                     isVideo = isVideo,
+                    bucketId = bucketId,
+                    bucketName = bucketName,
                 )
             }
         }
@@ -579,19 +973,101 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playMediaAt(position: Int) {
-        val mediaController = controller ?: return
+        if (controller == null) return
         if (position !in displayedItems.indices) return
-        val playerItems = displayedItems.map(::toPlayerMediaItem)
-        mediaController.setMediaItems(playerItems, position, 0L)
+        val queue = if (isInsideFolderView) currentFolderMediaList else displayedItems
+        val selectedItem = displayedItems[position]
+        val startIndex = queue.indexOfFirst { it.uri == selectedItem.uri }
+            .takeIf { it >= 0 } ?: return
+        playMediaQueue(queue, startIndex)
+    }
+
+    private fun openFolderAt(position: Int) {
+        if (position !in filteredFolderList.indices) return
+        currentFolder = filteredFolderList[position]
+        currentFolderMediaList = allMediaList
+            .filter { it.bucketId == currentFolder?.bucketId }
+            .sortedBy { it.title.lowercase(Locale.ROOT) }
+        isInsideFolderView = true
+        currentFolderTitle.text = currentFolder?.bucketName
+        mediaSearch.text?.clear()
+        mediaTabs.getTabAt(TAB_FOLDER)?.select()
+        updateFolderControls()
+        renderSelectedMedia()
+    }
+
+    private fun playFolderAt(startIndex: Int) {
+        if (controller == null) return
+        if (currentFolderMediaList.isEmpty() || startIndex !in currentFolderMediaList.indices) return
+        playMediaQueue(currentFolderMediaList, startIndex)
+    }
+
+    private fun playMediaQueue(queue: List<MediaItemModel>, startIndex: Int) {
+        val mediaController = controller ?: return
+        val selectedItem = queue.getOrNull(startIndex) ?: return
+        saveCurrentMediaProgress()
+        val requestId = ++playbackRequestId
+        artworkMetadataRequestKey = null
+        val resumePositionMs = resumePositionFor(selectedItem.uri)
+        val playerItems = queue.map(::toPlayerMediaItem)
+        mediaController.setMediaItems(playerItems, startIndex, resumePositionMs)
         mediaController.prepare()
         mediaController.play()
+        rememberLastPlaybackSlot(
+            selectedItem.uri,
+            selectedItem.title,
+            resumePositionMs,
+            selectedItem.durationMs,
+            selectedItem.isVideo,
+        )
+        loadMediaMetadataAsync(
+            mediaController,
+            startIndex,
+            playerItems[startIndex],
+            requestId,
+        )
+        if (resumePositionMs > 0L) showResumedSnackbar(resumePositionMs)
+    }
+
+    private fun requestExitFolderView() {
+        val folderName = currentFolder?.bucketName ?: getString(R.string.folder)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.leave_playlist_title)
+            .setMessage(getString(R.string.leave_playlist_message, folderName))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.leave) { _, _ -> exitFolderView() }
+            .show()
+    }
+
+    private fun exitFolderView() {
+        isInsideFolderView = false
+        currentFolder = null
+        currentFolderMediaList = emptyList()
+        mediaSearch.text?.clear()
+        updateFolderControls()
+        renderSelectedMedia()
+    }
+
+    private fun updateFolderControls() {
+        if (!::openFileFab.isInitialized) return
+        folderToolbar.visibility =
+            if (!isFullscreen && isInsideFolderView) View.VISIBLE else View.GONE
+        openFileFab.setImageResource(
+            if (isInsideFolderView) R.drawable.ic_close else R.drawable.ic_folder_add,
+        )
+        openFileFab.contentDescription = getString(
+            if (isInsideFolderView) R.string.leave_playlist else R.string.open_file_description,
+        )
+        fullscreenBackCallback.isEnabled = isFullscreen || isInsideFolderView
     }
 
     private fun playDocument(uri: Uri) {
-        if (controller == null) {
+        val mediaController = controller
+        if (mediaController == null) {
             pendingDocument = uri
             return
         }
+        saveCurrentMediaProgress()
         try {
             contentResolver.takePersistableUriPermission(
                 uri,
@@ -600,32 +1076,248 @@ class MainActivity : AppCompatActivity() {
         } catch (exception: SecurityException) {
             showToast(getString(R.string.file_open_error))
         }
-        val displayName = contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment ?: getString(R.string.unknown_media)
+        val requestId = ++playbackRequestId
+        artworkMetadataRequestKey = null
+        val resumePositionMs = resumePositionFor(uri)
+        val displayName = uri.lastPathSegment ?: getString(R.string.unknown_media)
         val mediaItem = PlayerMediaItem.Builder()
             .setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(displayName).build())
             .build()
-        controller?.apply {
-            setMediaItem(mediaItem)
-            prepare()
-            play()
+        mediaController.setMediaItem(mediaItem, resumePositionMs)
+        mediaController.prepare()
+        mediaController.play()
+        val sameUri = preferences.getString(PREF_LAST_URI, null) == uri.toString()
+        rememberLastPlaybackSlot(
+            uri,
+            displayName,
+            resumePositionMs,
+            if (sameUri) preferences.getLong(PREF_LAST_DURATION_MS, 0L) else 0L,
+            if (sameUri) preferences.getBoolean(PREF_LAST_IS_VIDEO, false) else false,
+        )
+        loadMediaMetadataAsync(mediaController, 0, mediaItem, requestId)
+        if (resumePositionMs > 0L) showResumedSnackbar(resumePositionMs)
+    }
+
+    private fun resumeLastPlayback() {
+        val uri = preferences.getString(PREF_LAST_URI, null)?.let(Uri::parse)
+        if (uri == null) {
+            resumeCard.visibility = View.GONE
+            showToast(getString(R.string.resume_unavailable))
+            return
+        }
+        playDocument(uri)
+    }
+
+    private fun resumePositionFor(uri: Uri): Long {
+        if (!preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true)) return 0L
+        if (preferences.getString(PREF_LAST_URI, null) != uri.toString()) return 0L
+        return preferences.getLong(PREF_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
+    }
+
+    private fun rememberLastPlaybackSlot(
+        uri: Uri,
+        title: String,
+        positionMs: Long,
+        durationMs: Long,
+        isVideo: Boolean,
+    ) {
+        if (!preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true)) return
+        preferences.edit()
+            .putString(PREF_LAST_URI, uri.toString())
+            .putString(PREF_LAST_TITLE, title)
+            .putLong(PREF_LAST_POSITION_MS, positionMs.coerceAtLeast(0L))
+            .putLong(PREF_LAST_DURATION_MS, durationMs.coerceAtLeast(0L))
+            .putBoolean(PREF_LAST_IS_VIDEO, isVideo)
+            .apply()
+        if (::resumeCard.isInitialized) updateResumeCard()
+    }
+
+    private fun saveLastPlayback() {
+        if (!preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true)) return
+        val currentController = controller ?: return
+        val currentItem = currentController.currentMediaItem ?: return
+        val uri = currentItem.localConfiguration?.uri ?: return
+        val sameUri = preferences.getString(PREF_LAST_URI, null) == uri.toString()
+        val title = currentItem.mediaMetadata.title?.toString()
+            ?: (if (sameUri) preferences.getString(PREF_LAST_TITLE, null) else null)
+            ?: getString(R.string.unknown_media)
+        val duration = currentController.duration.takeIf {
+            it > 0L && it != C.TIME_UNSET
+        } ?: if (sameUri) preferences.getLong(PREF_LAST_DURATION_MS, 0L) else 0L
+        val hasVideoTrack = currentController.currentTracks.groups
+            .any { it.type == C.TRACK_TYPE_VIDEO }
+        val isVideo = allMediaList.firstOrNull { it.uri == uri }?.isVideo
+            ?: currentItem.localConfiguration?.mimeType?.startsWith("video/")
+            ?: (hasVideoTrack || (sameUri && preferences.getBoolean(PREF_LAST_IS_VIDEO, false)))
+        val position = currentController.currentPosition.coerceAtLeast(0L)
+        preferences.edit()
+            .putString(PREF_LAST_URI, uri.toString())
+            .putString(PREF_LAST_TITLE, title)
+            .putLong(PREF_LAST_POSITION_MS, position)
+            .putLong(PREF_LAST_DURATION_MS, duration)
+            .putBoolean(PREF_LAST_IS_VIDEO, isVideo)
+            .apply()
+        if (::resumeCard.isInitialized) updateResumeCard()
+    }
+
+    private fun saveCurrentMediaProgress() {
+        val mediaController = controller ?: return
+        saveProgressAtPosition(
+            mediaController,
+            mediaController.currentMediaItemIndex,
+            mediaController.currentPosition,
+        )
+    }
+
+    private fun saveProgressAtPosition(
+        mediaController: MediaController,
+        mediaItemIndex: Int,
+        positionMs: Long,
+    ) {
+        if (mediaItemIndex !in 0 until mediaController.mediaItemCount) return
+        val mediaItem = mediaController.getMediaItemAt(mediaItemIndex)
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        val storedDurationMs = allMediaList.firstOrNull { it.uri == uri }?.durationMs
+        val playerDurationMs = if (mediaItemIndex == mediaController.currentMediaItemIndex) {
+            mediaController.duration
+        } else {
+            0L
+        }
+        val durationMs = storedDurationMs?.takeIf { it > 0L }
+            ?: playerDurationMs.takeIf { it > 0L && it != C.TIME_UNSET }
+            ?: 0L
+        playbackProgressStore.saveProgress(uri.toString(), positionMs, durationMs)
+        refreshMediaProgress()
+    }
+
+    private fun refreshMediaProgress() {
+        if (!::mediaAdapter.isInitialized) return
+        mediaAdapter.updateProgress(playbackProgressStore.getAllProgress())
+    }
+
+    private fun loadMediaMetadataAsync(
+        mediaController: MediaController,
+        mediaItemIndex: Int,
+        mediaItem: PlayerMediaItem,
+        requestId: Int,
+    ) {
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        if (mediaItemIndex < 0 || mediaItemIndex >= mediaController.mediaItemCount) return
+        val currentItem = mediaController.getMediaItemAt(mediaItemIndex)
+        if (currentItem.localConfiguration?.uri != uri) return
+        val requestKey = "$requestId:$mediaItemIndex:$uri"
+        if (artworkMetadataRequestKey == requestKey) return
+        artworkMetadataRequestKey = requestKey
+
+        val preferredMimeType = currentItem.localConfiguration?.mimeType
+        val model = allMediaList.firstOrNull { it.uri == uri }
+        lifecycleScope.launch {
+            val metadata = try {
+                withContext(Dispatchers.IO) {
+                    val mimeType = model?.mimeType ?: preferredMimeType
+                        ?: contentResolver.getType(uri)
+                    val title = model?.title ?: queryDisplayName(uri)
+                    val isVideo = model?.isVideo ?: mimeType?.startsWith("video/") == true
+                    val artworkData = if (isVideo) {
+                        null
+                    } else {
+                        MediaArtworkLoader.extractArtworkData(this@MainActivity, uri)
+                    }
+                    ResolvedMediaMetadata(title, mimeType, isVideo, artworkData)
+                }
+            } catch (exception: SecurityException) {
+                Log.w(TAG, "Unable to read media metadata for $uri", exception)
+                return@launch
+            } catch (exception: IllegalArgumentException) {
+                Log.w(TAG, "Invalid media URI while reading metadata: $uri", exception)
+                return@launch
+            }
+
+            if (
+                requestId != playbackRequestId ||
+                controller !== mediaController ||
+                artworkMetadataRequestKey != requestKey ||
+                mediaItemIndex >= mediaController.mediaItemCount
+            ) {
+                return@launch
+            }
+            val currentItem = mediaController.getMediaItemAt(mediaItemIndex)
+            if (currentItem.localConfiguration?.uri != uri) return@launch
+
+            val metadataBuilder = currentItem.mediaMetadata.buildUpon()
+                .setTitle(metadata.title)
+            metadata.artworkData?.let {
+                metadataBuilder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }
+            val itemBuilder = currentItem.buildUpon()
+                .setMediaMetadata(metadataBuilder.build())
+            metadata.mimeType?.let(itemBuilder::setMimeType)
+            val updatedItem = itemBuilder.build()
+            mediaController.replaceMediaItem(mediaItemIndex, updatedItem)
+
+            if (mediaController.currentMediaItemIndex == mediaItemIndex) {
+                nowPlaying.text = metadata.title
+                titleText.text = metadata.title
+                updateAudioPlayerMetadata(updatedItem, model, metadata.isVideo)
+                val duration = mediaController.duration.takeIf {
+                    it > 0L && it != C.TIME_UNSET
+                } ?: preferences.getLong(PREF_LAST_DURATION_MS, 0L)
+                rememberLastPlaybackSlot(
+                    uri,
+                    metadata.title,
+                    mediaController.currentPosition,
+                    duration,
+                    metadata.isVideo,
+                )
+            }
         }
     }
 
-    private fun toPlayerMediaItem(item: MediaItemModel): PlayerMediaItem =
-        PlayerMediaItem.Builder()
+    private fun updateResumeCard() {
+        val enabled = preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true)
+        val uri = preferences.getString(PREF_LAST_URI, null)
+        val position = preferences.getLong(PREF_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
+        val duration = preferences.getLong(PREF_LAST_DURATION_MS, 0L).coerceAtLeast(0L)
+        if (!enabled || uri.isNullOrBlank() || position <= 0L) {
+            resumeCard.visibility = View.GONE
+            return
+        }
+        resumeMediaTitle.text = preferences.getString(
+            PREF_LAST_TITLE,
+            getString(R.string.unknown_media),
+        )
+        resumePosition.text = getString(R.string.resume_position, formatMinutesSeconds(position))
+        resumeProgress.progress = if (duration > 0L) {
+            ((position.toDouble() / duration.toDouble()) * resumeProgress.max)
+                .toInt().coerceIn(0, resumeProgress.max)
+        } else {
+            0
+        }
+        resumeCard.visibility = View.VISIBLE
+    }
+
+    private fun showResumedSnackbar(positionMs: Long) {
+        Snackbar.make(
+            rootContent,
+            getString(R.string.resumed_from, formatMinutesSeconds(positionMs)),
+            Snackbar.LENGTH_LONG,
+        )
+            .setAction(R.string.start_over) {
+                controller?.seekTo(0L)
+                preferences.edit().putLong(PREF_LAST_POSITION_MS, 0L).apply()
+                resumeCard.visibility = View.GONE
+            }
+            .show()
+    }
+
+    private fun toPlayerMediaItem(item: MediaItemModel): PlayerMediaItem {
+        return PlayerMediaItem.Builder()
             .setUri(item.uri)
             .setMimeType(item.mimeType)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
             .build()
+    }
 
     private fun showTrackSelector() {
         val mediaController = controller ?: return
@@ -764,21 +1456,52 @@ class MainActivity : AppCompatActivity() {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         } ?: uri.lastPathSegment ?: getString(R.string.unknown_media)
 
-    private fun showMoreOptions(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add(0, 1, 0, getString(R.string.more_info_resolution))
-            menu.add(0, 2, 1, getString(R.string.equalizer))
-            menu.add(0, 3, 2, getString(R.string.sleep_timer))
-            setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    1 -> showVideoResolution()
-                    2 -> showEqualizer()
-                    3 -> showSleepTimerDialog()
-                }
-                true
-            }
-            show()
+    private fun showMoreOptions() {
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(R.layout.bottom_sheet_player_options)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundResource(android.R.color.transparent)
         }
+        dialog.findViewById<View>(R.id.player_option_channel)?.setOnClickListener {
+            dialog.dismiss()
+            showAudioChannelPicker()
+        }
+        dialog.findViewById<View>(R.id.player_option_peq)?.setOnClickListener {
+            dialog.dismiss()
+            showEqualizer()
+        }
+        dialog.findViewById<View>(R.id.player_option_resolution)?.setOnClickListener {
+            dialog.dismiss()
+            showVideoResolution()
+        }
+        dialog.findViewById<View>(R.id.player_option_sleep_timer)?.setOnClickListener {
+            dialog.dismiss()
+            showSleepTimerDialog()
+        }
+        dialog.show()
+    }
+
+    private fun showAudioChannelPicker() {
+        val modeKeys = arrayOf(
+            CHANNEL_MODE_STEREO,
+            CHANNEL_MODE_MONO,
+            CHANNEL_MODE_SWAP,
+            CHANNEL_MODE_LEFT_ONLY,
+            CHANNEL_MODE_RIGHT_ONLY,
+        )
+        val modes = resources.getStringArray(R.array.audio_channel_modes)
+        val currentMode = preferences.getString(PREF_AUDIO_CHANNEL_MODE, CHANNEL_MODE_STEREO)
+        val selectedIndex = modeKeys.indexOf(currentMode).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_channel)
+            .setSingleChoiceItems(modes, selectedIndex) { dialog, index ->
+                preferences.edit().putString(PREF_AUDIO_CHANNEL_MODE, modeKeys[index]).apply()
+                updateAudioPlayerMetadata(controller?.currentMediaItem)
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun showVideoResolution() {
@@ -839,7 +1562,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateSpeedButton() {
         if (!::playerView.isInitialized) return
         val speed = controller?.playbackParameters?.speed ?: 1f
-        playerView.findViewById<Button>(R.id.btn_speed)?.text =
+        playerView.findViewById<TextView>(R.id.btn_speed)?.text =
             getString(R.string.speed_value, speed.toString())
     }
 
@@ -893,10 +1616,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun returnToMediaList() {
         if (isFullscreen) setFullscreen(false)
+        saveCurrentMediaProgress()
         controller?.stop()
         controller?.clearMediaItems()
         nowPlaying.text = getString(R.string.now_playing)
         titleText.text = ""
+        updateAudioCover(null)
         playerView.hideController()
     }
 
@@ -925,6 +1650,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun installControllerInsetsListeners() {
         listOf(controllerTopBar to true, controllerBottomBar to false).forEach { (bar, isTopBar) ->
+            val baseHeight = bar.layoutParams.height
             val initialPadding = Insets.of(
                 bar.paddingLeft,
                 bar.paddingTop,
@@ -939,6 +1665,9 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else {
                     Insets.NONE
+                }
+                bar.layoutParams = bar.layoutParams.apply {
+                    height = baseHeight + if (isTopBar) safeInsets.top else safeInsets.bottom
                 }
                 view.setPadding(
                     initialPadding.left + safeInsets.left,
@@ -1107,7 +1836,9 @@ class MainActivity : AppCompatActivity() {
         }
         seekTapDirection = direction
         lastSeekTapTimeMs = eventTimeMs
-        return DOUBLE_TAP_SEEK_MS / 1_000L * seekTapCount
+        val skipSeconds = preferences.getInt(PREF_SKIP_SECONDS, DEFAULT_SKIP_SECONDS)
+            .coerceIn(1, 60)
+        return skipSeconds.toLong() * seekTapCount
     }
 
     private fun handlePlayerTouch(event: MotionEvent): Boolean {
@@ -1145,9 +1876,13 @@ class MainActivity : AppCompatActivity() {
         indicator.text = getString(R.string.seek_indicator_format, sign, seekSeconds)
         gestureOverlay.visibility = View.VISIBLE
         indicator.alpha = 0f
+        indicator.scaleX = 0.84f
+        indicator.scaleY = 0.84f
         indicator.visibility = View.VISIBLE
         indicator.animate()
             .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
             .setDuration(SEEK_INDICATOR_FADE_IN_MS)
             .start()
         gestureHandler.postDelayed(hideSeekIndicators, SEEK_INDICATOR_VISIBLE_MS)
@@ -1205,7 +1940,14 @@ class MainActivity : AppCompatActivity() {
         val width = playerView.width.coerceAtLeast(1)
         val offset = (deltaX / width * 60_000L).toLong()
         gesturePreviewPosition = (gestureStartPosition + offset).coerceIn(0L, duration)
-        seekPreview.text = formatPlaybackTime(gesturePreviewPosition)
+        val deltaMs = gesturePreviewPosition - gestureStartPosition
+        val deltaSign = if (deltaMs >= 0L) "+" else "-"
+        seekPreview.text = getString(
+            R.string.seek_preview_format,
+            formatPlaybackTime(gesturePreviewPosition),
+            deltaSign,
+            formatMinutesSeconds(kotlin.math.abs(deltaMs)),
+        )
     }
 
     private fun finishGesture(commitSeek: Boolean) {
@@ -1240,62 +1982,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatMinutesSeconds(positionMs: Long): String {
+        val totalSeconds = (positionMs / 1_000L).coerceAtLeast(0L)
+        return String.format(Locale.ROOT, "%02d:%02d", totalSeconds / 60L, totalSeconds % 60L)
+    }
+
     private fun showEqualizer() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            showToast(getString(R.string.equalizer_unavailable))
-            return
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 8, 20, 8)
-        }
-        val scrollView = android.widget.ScrollView(this).apply {
-            addView(content)
-        }
-        PlaybackService.EQUALIZER_FREQUENCIES.forEachIndexed { index, frequency ->
-            val row = LinearLayout(this).apply {
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                orientation = LinearLayout.HORIZONTAL
-            }
-            val frequencyLabel = TextView(this).apply {
-                text = if (frequency >= 1_000) "${frequency / 1_000}k" else frequency.toString()
-                setTextColor(getColor(android.R.color.white))
-                textSize = 12f
-                gravity = android.view.Gravity.CENTER
-            }
-            val seekBar = SeekBar(this).apply {
-                max = 24
-                progress = equalizerGains[index].toInt() + 12
-                contentDescription = "$frequency Hz"
-                layoutParams = LinearLayout.LayoutParams(0, 48, 1f)
-            }
-            row.addView(
-                frequencyLabel,
-                LinearLayout.LayoutParams(40, LinearLayout.LayoutParams.WRAP_CONTENT),
-            )
-            row.addView(seekBar)
-            content.addView(row)
-            seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = Unit
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) {
-                    val gain = (seekBar.progress - 12).toFloat()
-                    equalizerGains[index] = gain
-                    sendEqualizerGain(index, gain)
-                }
-            })
-        }
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.equalizer))
-            .setView(scrollView)
-            .setNegativeButton(getString(R.string.close), null)
-            .setNeutralButton(getString(R.string.equalizer_reset)) { _, _ ->
-                PlaybackService.EQUALIZER_FREQUENCIES.indices.forEach { index ->
-                    equalizerGains[index] = 0f
-                    sendEqualizerGain(index, 0f)
-                }
-            }
-            .show()
+        startActivity(Intent(this, PeqActivity::class.java))
     }
 
     private fun toggleFullscreen(fullscreen: Boolean = !isFullscreen) {
@@ -1306,27 +1999,55 @@ class MainActivity : AppCompatActivity() {
         isFullscreen = fullscreen
         fullscreenBackCallback.isEnabled = fullscreen
         playerView.setFullscreenButtonState(fullscreen)
+        applyResponsiveLayout()
 
         topBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
         nowPlaying.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        audioInfo.visibility =
+            if (!fullscreen && audioCoverCard.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         playerDivider.visibility = if (fullscreen) View.GONE else View.VISIBLE
         mediaTabs.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        mediaSearchContainer.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        folderToolbar.visibility = if (!fullscreen && isInsideFolderView) View.VISIBLE else View.GONE
         emptyState.visibility = if (fullscreen) View.GONE else {
             if (displayedItems.isEmpty()) View.VISIBLE else View.GONE
         }
         mediaList.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        resumeCard.visibility = if (fullscreen) View.GONE else {
+            if (preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true) &&
+                preferences.getLong(PREF_LAST_POSITION_MS, 0L) > 0L
+            ) View.VISIBLE else View.GONE
+        }
+        openFileFab.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        updateFolderControls()
 
         rootContent.setPadding(
-            if (fullscreen) 0 else dp(14),
-            if (fullscreen) 0 else dp(8),
-            if (fullscreen) 0 else dp(14),
+            if (fullscreen) 0 else resources.getDimensionPixelSize(
+                R.dimen.main_horizontal_padding,
+            ),
+            if (fullscreen) 0 else resources.getDimensionPixelSize(R.dimen.main_top_padding),
+            if (fullscreen) 0 else resources.getDimensionPixelSize(
+                R.dimen.main_horizontal_padding,
+            ),
             0,
         )
         playerContainer.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            if (fullscreen) ViewGroup.LayoutParams.MATCH_PARENT else dp(190),
+            if (fullscreen) {
+                ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                resources.getDimensionPixelSize(
+                    if (audioCoverCard.visibility == View.VISIBLE) {
+                        R.dimen.player_audio_height
+                    } else {
+                        R.dimen.player_height
+                    },
+                )
+            },
         ).apply {
-            topMargin = if (fullscreen) 0 else dp(4)
+            topMargin = if (fullscreen) 0 else resources.getDimensionPixelSize(
+                R.dimen.player_top_margin,
+            )
         }
         playerView.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1377,51 +2098,67 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun sendEqualizerGain(index: Int, gainDb: Float) {
-        val mediaController = controller ?: return
-        val command = SessionCommand(PlaybackService.ACTION_SET_EQUALIZER_BAND, Bundle.EMPTY)
-        val future = mediaController.sendCustomCommand(
-            command,
-            bundleOf(
-                PlaybackService.KEY_BAND_INDEX to index,
-                PlaybackService.KEY_BAND_GAIN to gainDb,
-            ),
-        )
-        future.addListener(
-            {
-                try {
-                    val result = future.get()
-                    if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) {
-                        showToast(getString(R.string.equalizer_unavailable))
-                    }
-                } catch (exception: ExecutionException) {
-                    showToast(getString(R.string.equalizer_unavailable))
-                } catch (exception: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    showToast(getString(R.string.equalizer_unavailable))
-                }
-            },
-            ContextCompat.getMainExecutor(this),
-        )
-    }
-
     private fun showEmptyState(message: String) {
         scanError = message
-        mediaItems = emptyList()
-        displayedItems = emptyList()
-        mediaAdapter.submitList(emptyList())
-        emptyState.text = message
-        emptyState.visibility = View.VISIBLE
+        allMediaList = emptyList()
+        renderSelectedMedia()
     }
 
     private fun renderSelectedMedia() {
-        val showVideos = mediaTabs.selectedTabPosition == 1
-        displayedItems = mediaItems.filter { it.isVideo == showVideos }
-        mediaAdapter.submitList(displayedItems)
-        emptyState.text = scanError ?: getString(
-            if (showVideos) R.string.no_video else R.string.no_audio,
-        )
+        if (isInsideFolderView) {
+            displayedItems = currentFolderMediaList.filter { item ->
+                searchQuery.isBlank() || item.title.contains(searchQuery, ignoreCase = true)
+            }
+            mediaAdapter.submitList(displayedItems, "", null)
+            emptyState.text = if (displayedItems.isEmpty()) {
+                getString(if (searchQuery.isNotBlank()) R.string.media_not_found else R.string.no_folder_media)
+            } else {
+                ""
+            }
+            emptyState.visibility = if (displayedItems.isEmpty()) View.VISIBLE else View.GONE
+            updateFolderControls()
+            return
+        }
+
+        val selectedType = when (mediaTabs.selectedTabPosition) {
+            1 -> true
+            2 -> false
+            else -> null
+        }
+        if (mediaTabs.selectedTabPosition == TAB_FOLDER) {
+            filteredFolderList = allMediaList
+                .groupBy(MediaItemModel::bucketId)
+                .map { (bucketId, items) ->
+                    MediaFolderModel(
+                        bucketId = bucketId,
+                        bucketName = items.first().bucketName,
+                        mediaCount = items.size,
+                    )
+                }
+                .sortedBy { it.bucketName.lowercase(Locale.ROOT) }
+            mediaAdapter.submitFolders(filteredFolderList, searchQuery)
+            displayedItems = emptyList()
+            emptyState.text = if (mediaAdapter.filteredFolders.isEmpty()) {
+                getString(if (searchQuery.isNotBlank()) R.string.media_not_found else R.string.no_folders)
+            } else {
+                ""
+            }
+            emptyState.visibility =
+                if (mediaAdapter.filteredFolders.isEmpty()) View.VISIBLE else View.GONE
+            updateFolderControls()
+            return
+        }
+        mediaAdapter.submitList(allMediaList, searchQuery, selectedType)
+        displayedItems = mediaAdapter.filteredMediaList
+        emptyState.text = scanError ?: when {
+            displayedItems.isEmpty() && searchQuery.isNotBlank() ->
+                getString(R.string.media_not_found)
+            selectedType == true -> getString(R.string.no_video)
+            selectedType == false -> getString(R.string.no_audio)
+            else -> getString(R.string.no_media)
+        }
         emptyState.visibility = if (displayedItems.isEmpty()) View.VISIBLE else View.GONE
+        updateFolderControls()
     }
 
     private fun showToast(message: String) {

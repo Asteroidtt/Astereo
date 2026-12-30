@@ -1,19 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main_content"
+    android:id="@+id/app_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black"
-    android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingTop="8dp">
+    android:background="@color/black">
+
+    <LinearLayout
+        android:id="@+id/main_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_horizontal"
+        android:animateLayoutChanges="true"
+        android:background="@color/black"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/main_horizontal_padding"
+        android:paddingTop="@dimen/main_top_padding">
 
     <LinearLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/top_bar_height"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -21,44 +29,31 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/app_name"
             android:textColor="@color/white"
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/equalizer"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:text="@string/equalizer"
-            android:textAllCaps="false"
-            android:textColor="@color/white"
-            android:textSize="13sp"
-            app:strokeColor="@color/accent" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/open_file"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:text="@string/open_file"
-            android:textAllCaps="false"
-            android:textSize="13sp"
-            app:backgroundTint="@color/accent" />
+        <ImageButton
+            android:id="@+id/settings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/settings"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="12dp"
+            android:src="@drawable/ic_settings"
+            app:tint="@color/text_secondary" />
     </LinearLayout>
 
     <FrameLayout
         android:id="@+id/player_container"
         android:layout_width="match_parent"
-        android:layout_height="190dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="@dimen/player_height"
+        android:layout_marginTop="@dimen/player_top_margin"
         android:background="@color/black">
 
         <androidx.media3.ui.PlayerView
@@ -69,6 +64,7 @@
             app:controller_layout_id="@layout/exo_player_control_view"
             app:resize_mode="fit"
             app:show_buffering="when_playing"
+            app:use_artwork="false"
             app:use_controller="true"
             tools:ignore="PrivateResource" />
 
@@ -82,78 +78,81 @@
 
             <LinearLayout
                 android:id="@+id/brightness_indicator"
-                android:layout_width="52dp"
+                android:layout_width="56dp"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical|start"
-                android:background="#CC000000"
+                android:background="@drawable/bg_glass_pill"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp"
+                android:padding="10dp"
                 android:visibility="gone">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/brightness"
-                    android:text="@string/brightness_symbol"
-                    android:textColor="@color/white"
-                    android:textSize="20sp" />
 
                 <FrameLayout
                     android:id="@+id/brightness_bar"
                     android:layout_width="6dp"
-                    android:layout_height="112dp"
-                    android:layout_marginTop="6dp"
-                    android:background="#66FFFFFF">
+                    android:layout_height="96dp"
+                    android:background="@drawable/bg_indicator_track"
+                    android:clipToOutline="true">
 
                     <View
                         android:id="@+id/brightness_level"
                         android:layout_width="match_parent"
-                        android:layout_height="56dp"
+                        android:layout_height="48dp"
                         android:layout_gravity="bottom"
-                        android:background="@color/accent" />
+                        android:background="@drawable/bg_indicator_fill" />
                 </FrameLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/volume_indicator"
-                android:layout_width="52dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical|end"
-                android:background="#CC000000"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="8dp"
-                android:visibility="gone">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:contentDescription="@string/volume"
-                    android:text="@string/volume_symbol"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/brightness"
+                    android:text="@string/brightness_symbol"
                     android:textColor="@color/white"
-                    android:textSize="20sp" />
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/volume_indicator"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical|end"
+                android:background="@drawable/bg_glass_pill"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="10dp"
+                android:visibility="gone">
 
                 <FrameLayout
                     android:id="@+id/volume_bar"
                     android:layout_width="6dp"
-                    android:layout_height="112dp"
-                    android:layout_marginTop="6dp"
-                    android:background="#66FFFFFF">
+                    android:layout_height="96dp"
+                    android:background="@drawable/bg_indicator_track"
+                    android:clipToOutline="true">
 
                     <View
                         android:id="@+id/volume_level"
                         android:layout_width="match_parent"
-                        android:layout_height="56dp"
+                        android:layout_height="48dp"
                         android:layout_gravity="bottom"
-                        android:background="@color/accent" />
+                        android:background="@drawable/bg_indicator_fill" />
                 </FrameLayout>
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/volume"
+                    android:src="@drawable/ic_volume_small"
+                    app:tint="@color/white" />
 
                 <TextView
                     android:id="@+id/volume_percent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/volume_percent_default"
                     android:textColor="@color/white"
                     android:textSize="12sp" />
@@ -164,41 +163,41 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:background="#CC000000"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="10dp"
+                android:background="@drawable/bg_glass_pill"
+                android:gravity="center"
+                android:maxLines="2"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="12dp"
                 android:textColor="@color/white"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/seek_left_indicator"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
                 android:layout_gravity="center_vertical|start"
-                android:layout_marginStart="64dp"
-                android:background="@drawable/bg_gesture_pill"
-                android:paddingHorizontal="18dp"
-                android:paddingVertical="10dp"
+                android:layout_marginStart="16dp"
+                android:background="@drawable/bg_glass_circle"
+                android:gravity="center"
                 android:text="@string/seek_back_indicator"
                 android:textColor="@color/white"
-                android:textSize="18sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/seek_right_indicator"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
                 android:layout_gravity="center_vertical|end"
-                android:layout_marginEnd="64dp"
-                android:background="@drawable/bg_gesture_pill"
-                android:paddingHorizontal="18dp"
-                android:paddingVertical="10dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/bg_glass_circle"
+                android:gravity="center"
                 android:text="@string/seek_forward_indicator"
                 android:textColor="@color/white"
-                android:textSize="18sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -208,12 +207,12 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|center_horizontal"
                 android:layout_marginTop="24dp"
-                android:background="@drawable/bg_gesture_pill"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="9dp"
+                android:background="@drawable/bg_glass_pill"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="10dp"
                 android:text="@string/speed_boost_indicator"
                 android:textColor="@color/white"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </FrameLayout>
@@ -222,10 +221,12 @@
             android:id="@+id/btn_unlock"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_gravity="bottom|end"
+            android:layout_gravity="bottom|start"
             android:layout_margin="16dp"
-            android:background="#CC000000"
+            android:background="@drawable/bg_glass_pill"
             android:contentDescription="@string/unlock_controls"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
             android:padding="12dp"
             android:src="@android:drawable/ic_lock_idle_lock"
             app:tint="@color/white"
@@ -237,12 +238,25 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:ellipsize="end"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:marqueeRepeatLimit="marquee_forever"
         android:maxLines="1"
         android:text="@string/now_playing"
         android:textColor="@color/white"
-        android:textSize="16sp"
+        android:textSize="18sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/audio_info"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <View
         android:id="@+id/player_divider"
@@ -256,11 +270,61 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/black"
+        android:minHeight="48dp"
         app:tabGravity="fill"
         app:tabIndicatorColor="@color/accent"
         app:tabMode="fixed"
         app:tabSelectedTextColor="@color/accent"
-        app:tabTextColor="#B3FFFFFF" />
+        app:tabTextColor="@color/text_secondary" />
+
+    <LinearLayout
+        android:id="@+id/media_search_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/search_top_margin"
+        android:background="@drawable/bg_search_capsule"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/search_bar_height"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="6dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@string/search"
+            android:src="@drawable/ic_search"
+            app:tint="@color/text_secondary" />
+
+        <EditText
+            android:id="@+id/media_search"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/search_media"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:padding="0dp"
+            android:textColor="@color/white"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <ImageButton
+            android:id="@+id/clear_search"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/clear_search"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="11dp"
+            android:src="@drawable/ic_clear"
+            android:visibility="gone"
+            app:tint="@color/text_secondary" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/empty_state"
@@ -268,14 +332,164 @@
         android:layout_height="wrap_content"
         android:paddingVertical="12dp"
         android:text="@string/no_audio"
-        android:textColor="#B3FFFFFF"
+        android:textColor="@color/text_secondary"
         android:visibility="gone" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/media_list"
+    <LinearLayout
+        android:id="@+id/folder_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/folder_back_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/folder_back"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="12dp"
+            android:src="@android:drawable/ic_media_previous"
+            app:tint="@color/white" />
+
+        <TextView
+            android:id="@+id/current_folder_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/play_folder_button"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minHeight="48dp"
+            android:text="@string/play_all"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            app:backgroundTint="@color/accent"
+            app:cornerRadius="20dp"
+            app:icon="@android:drawable/ic_media_play"
+            app:iconTint="@color/white" />
+    </LinearLayout>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/resume_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/surface"
+        app:cardCornerRadius="16dp"
+        app:strokeColor="#2638BDF8"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/resume_title"
+                android:textColor="@color/accent_cyan"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/resume_media_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/resume_position"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/resume_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:minHeight="48dp"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/resume_button"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/accent"
+                    app:cornerRadius="20dp"
+                    app:icon="@android:drawable/ic_media_play"
+                    app:iconTint="@color/white" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/resume_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="10dp"
+                android:max="1000"
+                android:progressTint="@color/accent_cyan"
+                android:progressBackgroundTint="#33475566" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="4dp" />
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/media_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="4dp" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fabOpenFile"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="16dp"
+            android:contentDescription="@string/open_file"
+            android:src="@drawable/ic_folder_add"
+            app:backgroundTint="@color/accent"
+            app:tint="@color/white" />
+    </FrameLayout>
 </LinearLayout>
+</FrameLayout>

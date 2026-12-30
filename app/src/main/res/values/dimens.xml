@@ -1,0 +1,24 @@
+<resources>
+    <dimen name="main_horizontal_padding">14dp</dimen>
+    <dimen name="main_top_padding">8dp</dimen>
+    <dimen name="main_content_max_width">960dp</dimen>
+    <dimen name="top_bar_height">56dp</dimen>
+    <dimen name="player_height">220dp</dimen>
+    <dimen name="player_audio_height">330dp</dimen>
+    <dimen name="audio_cover_size">240dp</dimen>
+    <dimen name="player_top_margin">4dp</dimen>
+    <dimen name="search_bar_height">48dp</dimen>
+    <dimen name="search_top_margin">8dp</dimen>
+    <dimen name="settings_horizontal_padding">20dp</dimen>
+    <dimen name="settings_content_max_width">720dp</dimen>
+    <dimen name="settings_header_height">56dp</dimen>
+    <dimen name="settings_title_text_size">20sp</dimen>
+    <dimen name="settings_section_text_size">13sp</dimen>
+    <dimen name="settings_row_title_text_size">16sp</dimen>
+    <dimen name="settings_summary_text_size">13sp</dimen>
+    <dimen name="settings_section_margin_top">24dp</dimen>
+    <dimen name="settings_audio_section_margin_top">28dp</dimen>
+    <dimen name="settings_row_height">72dp</dimen>
+    <dimen name="settings_switch_height">72dp</dimen>
+    <dimen name="settings_bottom_padding">20dp</dimen>
+</resources>

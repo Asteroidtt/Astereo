@@ -9,4 +9,6 @@ data class MediaItemModel(
     val mimeType: String?,
     val durationMs: Long,
     val isVideo: Boolean,
+    val bucketId: String,
+    val bucketName: String,
 )
