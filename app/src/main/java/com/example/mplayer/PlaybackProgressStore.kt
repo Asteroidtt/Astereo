@@ -10,12 +10,17 @@ class PlaybackProgressStore(context: Context) {
     )
 
     fun saveProgress(uri: String, positionMs: Long, durationMs: Long) {
+        if (positionMs <= 0L || durationMs <= 0L) return
         val normalizedPosition = positionMs.coerceAtLeast(0L)
         val completed = durationMs > 0L &&
             normalizedPosition >= (durationMs * 0.95).toLong()
         preferences.edit()
             .putLong(progressKey(uri), if (completed) 0L else normalizedPosition)
             .apply()
+    }
+
+    fun clearProgress(uri: String) {
+        preferences.edit().remove(progressKey(uri)).apply()
     }
 
     fun getProgress(uri: String): Long =

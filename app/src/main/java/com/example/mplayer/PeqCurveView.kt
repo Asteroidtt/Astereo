@@ -226,11 +226,12 @@ class PeqCurveView @JvmOverloads constructor(
             nodePaint.color = context.getColor(
                 if (isActive) R.color.accent else R.color.peq_node_inactive,
             )
-            canvas.drawCircle(x, y, dp(if (isActive) 10f else 8f), nodePaint)
+            val nodeRadius = dp(if (isActive) 12f else 10f)
+            canvas.drawCircle(x, y, nodeRadius, nodePaint)
             canvas.drawCircle(
                 x,
                 y,
-                dp(if (isActive) 10f else 8f),
+                nodeRadius,
                 curvePaint.apply {
                     color = if (isActive) context.getColor(R.color.accent_cyan) else
                         context.getColor(R.color.surface_outline)
@@ -302,23 +303,23 @@ class PeqCurveView @JvmOverloads constructor(
         val q = band.qFactor.coerceIn(0.1f, 10f).toDouble()
         val slope = (q * 2.0).coerceIn(0.2, 20.0)
         return when (band.filterType) {
-            FilterType.P,
-            FilterType.BP,
+            PeqFilterType.P,
+            PeqFilterType.BP,
             -> {
                 val octaves = ln(ratio) / LN_2
                 val width = 1.0 / q
                 (band.gainDb * exp(-0.5 * (octaves / width).pow(2.0))).toFloat()
             }
 
-            FilterType.LS -> (band.gainDb / (1.0 + ratio.pow(slope))).toFloat()
-            FilterType.HS -> (band.gainDb / (1.0 + (1.0 / ratio).pow(slope))).toFloat()
-            FilterType.LP -> {
+            PeqFilterType.LS -> (band.gainDb / (1.0 + ratio.pow(slope))).toFloat()
+            PeqFilterType.HS -> (band.gainDb / (1.0 + (1.0 / ratio).pow(slope))).toFloat()
+            PeqFilterType.LP -> {
                 val lowPassWeight = 1.0 / (1.0 + ratio.pow(4.0))
                 (band.gainDb * lowPassWeight - 10.0 * ln(1.0 + ratio.pow(4.0)) / LN_10)
                     .toFloat()
             }
 
-            FilterType.HP -> {
+            PeqFilterType.HP -> {
                 val highPassWeight = 1.0 / (1.0 + (1.0 / ratio).pow(4.0))
                 (
                     band.gainDb * highPassWeight -
@@ -326,7 +327,7 @@ class PeqCurveView @JvmOverloads constructor(
                     ).toFloat()
             }
 
-            FilterType.AP -> 0f
+            PeqFilterType.AP -> 0f
         }
     }
 

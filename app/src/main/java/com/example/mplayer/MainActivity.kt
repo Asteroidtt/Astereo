@@ -1008,7 +1008,7 @@ class MainActivity : AppCompatActivity() {
         saveCurrentMediaProgress()
         val requestId = ++playbackRequestId
         artworkMetadataRequestKey = null
-        val resumePositionMs = resumePositionFor(selectedItem.uri)
+        val resumePositionMs = resumePositionFor(selectedItem.uri, selectedItem.durationMs)
         val playerItems = queue.map(::toPlayerMediaItem)
         mediaController.setMediaItems(playerItems, startIndex, resumePositionMs)
         mediaController.prepare()
@@ -1026,7 +1026,7 @@ class MainActivity : AppCompatActivity() {
             playerItems[startIndex],
             requestId,
         )
-        if (resumePositionMs > 0L) showResumedSnackbar(resumePositionMs)
+        if (resumePositionMs > 5_000L) showResumedSnackbar(resumePositionMs)
     }
 
     private fun requestExitFolderView() {
@@ -1078,7 +1078,10 @@ class MainActivity : AppCompatActivity() {
         }
         val requestId = ++playbackRequestId
         artworkMetadataRequestKey = null
-        val resumePositionMs = resumePositionFor(uri)
+        val sameUri = preferences.getString(PREF_LAST_URI, null) == uri.toString()
+        val knownDurationMs = allMediaList.firstOrNull { it.uri == uri }?.durationMs
+            ?: if (sameUri) preferences.getLong(PREF_LAST_DURATION_MS, 0L) else 0L
+        val resumePositionMs = resumePositionFor(uri, knownDurationMs)
         val displayName = uri.lastPathSegment ?: getString(R.string.unknown_media)
         val mediaItem = PlayerMediaItem.Builder()
             .setUri(uri)
@@ -1087,7 +1090,6 @@ class MainActivity : AppCompatActivity() {
         mediaController.setMediaItem(mediaItem, resumePositionMs)
         mediaController.prepare()
         mediaController.play()
-        val sameUri = preferences.getString(PREF_LAST_URI, null) == uri.toString()
         rememberLastPlaybackSlot(
             uri,
             displayName,
@@ -1096,7 +1098,7 @@ class MainActivity : AppCompatActivity() {
             if (sameUri) preferences.getBoolean(PREF_LAST_IS_VIDEO, false) else false,
         )
         loadMediaMetadataAsync(mediaController, 0, mediaItem, requestId)
-        if (resumePositionMs > 0L) showResumedSnackbar(resumePositionMs)
+        if (resumePositionMs > 5_000L) showResumedSnackbar(resumePositionMs)
     }
 
     private fun resumeLastPlayback() {
@@ -1109,10 +1111,27 @@ class MainActivity : AppCompatActivity() {
         playDocument(uri)
     }
 
-    private fun resumePositionFor(uri: Uri): Long {
+    private fun resumePositionFor(uri: Uri, durationMs: Long = 0L): Long {
         if (!preferences.getBoolean(PREF_REMEMBER_LAST_PLAY, true)) return 0L
-        if (preferences.getString(PREF_LAST_URI, null) != uri.toString()) return 0L
-        return preferences.getLong(PREF_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
+        val uriString = uri.toString()
+        val isLastPlayback = preferences.getString(PREF_LAST_URI, null) == uriString
+        val progressPositionMs = playbackProgressStore.getProgress(uriString)
+        val lastPlaybackPositionMs = if (isLastPlayback) {
+            preferences.getLong(PREF_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        val savedPositionMs = maxOf(progressPositionMs, lastPlaybackPositionMs)
+        val knownDurationMs = durationMs.takeIf { it > 0L && it != C.TIME_UNSET }
+            ?: if (isLastPlayback) preferences.getLong(PREF_LAST_DURATION_MS, 0L) else 0L
+        if (savedPositionMs <= 0L || (
+                knownDurationMs > 0L &&
+                    savedPositionMs >= (knownDurationMs * 0.95).toLong()
+            )
+        ) {
+            return 0L
+        }
+        return savedPositionMs
     }
 
     private fun rememberLastPlaybackSlot(
@@ -1150,11 +1169,16 @@ class MainActivity : AppCompatActivity() {
         val isVideo = allMediaList.firstOrNull { it.uri == uri }?.isVideo
             ?: currentItem.localConfiguration?.mimeType?.startsWith("video/")
             ?: (hasVideoTrack || (sameUri && preferences.getBoolean(PREF_LAST_IS_VIDEO, false)))
-        val position = currentController.currentPosition.coerceAtLeast(0L)
+        val position = currentController.currentPosition
+        val playerDuration = currentController.duration
+        if (position <= 0L || playerDuration <= 0L || playerDuration == C.TIME_UNSET) {
+            return
+        }
+        val resumePosition = if (position >= (playerDuration * 0.95).toLong()) 0L else position
         preferences.edit()
             .putString(PREF_LAST_URI, uri.toString())
             .putString(PREF_LAST_TITLE, title)
-            .putLong(PREF_LAST_POSITION_MS, position)
+            .putLong(PREF_LAST_POSITION_MS, resumePosition)
             .putLong(PREF_LAST_DURATION_MS, duration)
             .putBoolean(PREF_LAST_IS_VIDEO, isVideo)
             .apply()
@@ -1178,6 +1202,7 @@ class MainActivity : AppCompatActivity() {
         if (mediaItemIndex !in 0 until mediaController.mediaItemCount) return
         val mediaItem = mediaController.getMediaItemAt(mediaItemIndex)
         val uri = mediaItem.localConfiguration?.uri ?: return
+        if (positionMs <= 0L) return
         val storedDurationMs = allMediaList.firstOrNull { it.uri == uri }?.durationMs
         val playerDurationMs = if (mediaItemIndex == mediaController.currentMediaItemIndex) {
             mediaController.duration
@@ -1186,7 +1211,13 @@ class MainActivity : AppCompatActivity() {
         }
         val durationMs = storedDurationMs?.takeIf { it > 0L }
             ?: playerDurationMs.takeIf { it > 0L && it != C.TIME_UNSET }
+            ?: if (preferences.getString(PREF_LAST_URI, null) == uri.toString()) {
+                preferences.getLong(PREF_LAST_DURATION_MS, 0L).takeIf { it > 0L }
+            } else {
+                null
+            }
             ?: 0L
+        if (durationMs <= 0L) return
         playbackProgressStore.saveProgress(uri.toString(), positionMs, durationMs)
         refreshMediaProgress()
     }
@@ -1305,6 +1336,9 @@ class MainActivity : AppCompatActivity() {
         )
             .setAction(R.string.start_over) {
                 controller?.seekTo(0L)
+                controller?.currentMediaItem?.localConfiguration?.uri?.let { uri ->
+                    playbackProgressStore.clearProgress(uri.toString())
+                }
                 preferences.edit().putLong(PREF_LAST_POSITION_MS, 0L).apply()
                 resumeCard.visibility = View.GONE
             }

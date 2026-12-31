@@ -1,6 +1,6 @@
 package com.example.mplayer
 
-enum class FilterType(val label: String) {
+enum class PeqFilterType(val label: String) {
     P("P"),
     LS("LS"),
     HS("HS"),
@@ -12,7 +12,7 @@ enum class FilterType(val label: String) {
 
 data class PeqBandModel(
     val index: Int,
-    val filterType: FilterType = FilterType.P,
+    val filterType: PeqFilterType = PeqFilterType.P,
     val gainDb: Float = 0f,
     val freqHz: Float,
     val qFactor: Float = 1f,

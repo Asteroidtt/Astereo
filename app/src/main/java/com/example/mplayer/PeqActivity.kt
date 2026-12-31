@@ -3,22 +3,17 @@ package com.example.mplayer
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.GridLayout
-import android.widget.ImageButton
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.children
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -26,37 +21,38 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.Locale
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
 class PeqActivity : AppCompatActivity() {
-    private data class BandControls(
-        val card: MaterialCardView,
-        val selectButton: MaterialButton,
-        val frequencyLabel: TextView,
-        val gainLabel: TextView,
-        val filterGrid: GridLayout,
-        val gainSlider: SeekBar,
-        val gainInput: EditText,
-        val frequencyInput: EditText,
-        val qInput: EditText,
-        var binding: Boolean = false,
-    )
-
     private val preferences by lazy {
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     }
     private val bands = mutableListOf<PeqBandModel>()
-    private val bandControls = mutableListOf<BandControls>()
     private lateinit var presetSpinner: Spinner
     private lateinit var curveView: PeqCurveView
     private lateinit var globalGainSlider: SeekBar
-    private lateinit var globalGainInput: EditText
+    private lateinit var globalGainValue: TextView
+    private lateinit var bandCard: MaterialCardView
+    private lateinit var activeBandTitle: TextView
+    private lateinit var activeBandSummary: TextView
+    private lateinit var bandSelector: LinearLayout
+    private lateinit var filterContainer: LinearLayout
+    private lateinit var gainSlider: SeekBar
+    private lateinit var frequencySlider: SeekBar
+    private lateinit var qSlider: SeekBar
+    private lateinit var gainValue: TextView
+    private lateinit var frequencyValue: TextView
+    private lateinit var qValue: TextView
     private var selectedPreset = PRESET_CUSTOM
     private var activeBandIndex = 0
     private var globalGainDb = 0f
     private var updatingPreset = false
-    private var bindingGlobalGain = false
+    private var bindingControls = false
+    private val bandButtons = mutableListOf<MaterialButton>()
+    private val filterButtons = mutableListOf<MaterialButton>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +65,7 @@ class PeqActivity : AppCompatActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContentView(R.layout.dialog_peq)
+
         val root = findViewById<View>(R.id.peq_root)
         val basePaddingLeft = root.paddingLeft
         val basePaddingTop = root.paddingTop
@@ -89,34 +86,35 @@ class PeqActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(root)
 
-        findViewById<ImageButton>(R.id.peq_back).setOnClickListener { finish() }
-        val enabled = findViewById<SwitchMaterial>(R.id.peq_enabled)
+        findViewById<View>(R.id.peq_back).setOnClickListener { finish() }
+        loadSavedValues()
+        presetSpinner = findViewById(R.id.peq_preset)
+        setupPresetSpinner()
+
+        curveView = findViewById(R.id.peq_curve)
+        curveView.setBands(bands, activeBandIndex)
+        curveView.setGlobalGain(globalGainDb)
+        curveView.onBandChanged = { index, band ->
+            if (index in bands.indices) {
+                bands[index] = band
+                persistBand(band)
+                bindActiveBand()
+                markCustomPreset()
+            }
+        }
+        curveView.onActiveBandChanged = ::setActiveBand
+
+        setupGlobalGain()
+        setupBandControls()
+
         val controlsContainer = findViewById<ViewGroup>(R.id.peq_controls_container)
+        val enabled = findViewById<SwitchMaterial>(R.id.peq_enabled)
         enabled.isChecked = preferences.getBoolean(PREF_PEQ_ENABLED, false)
         enabled.setOnCheckedChangeListener { _, checked ->
             preferences.edit().putBoolean(PREF_PEQ_ENABLED, checked).apply()
             updateControlsEnabled(controlsContainer, checked)
         }
 
-        loadSavedValues()
-        presetSpinner = findViewById(R.id.peq_preset)
-        setupPresetSpinner()
-        curveView = findViewById(R.id.peq_curve)
-        curveView.setBands(bands, activeBandIndex)
-        curveView.setGlobalGain(globalGainDb)
-        curveView.onBandChanged = { index, band ->
-            bands[index] = band
-            persistBand(band)
-            bindBand(index)
-            markCustomPreset()
-        }
-        curveView.onActiveBandChanged = { index ->
-            activeBandIndex = index
-            updateActiveBandUi()
-        }
-
-        setupGlobalGain()
-        setupBands()
         findViewById<MaterialButton>(R.id.peq_reset).setOnClickListener {
             applyPreset(PRESET_FLAT)
         }
@@ -125,7 +123,10 @@ class PeqActivity : AppCompatActivity() {
             setPreset(PRESET_CUSTOM)
             Toast.makeText(this, R.string.preset_saved, Toast.LENGTH_SHORT).show()
         }
-        updateControlsEnabled(controlsContainer, enabled.isChecked)
+        updateControlsEnabled(
+            controlsContainer,
+            preferences.getBoolean(PREF_PEQ_ENABLED, false),
+        )
     }
 
     private fun loadSavedValues() {
@@ -135,9 +136,9 @@ class PeqActivity : AppCompatActivity() {
             val legacyIndex = defaults.index - 1
             val filter = preferences.getString(
                 peqBandFilterKey(defaults.index),
-                FilterType.P.name,
-            )?.let { saved -> FilterType.entries.firstOrNull { it.name == saved } }
-                ?: FilterType.P
+                PeqFilterType.P.name,
+            )?.let { saved -> PeqFilterType.entries.firstOrNull { it.name == saved } }
+                ?: PeqFilterType.P
             defaults.copy(
                 filterType = filter,
                 gainDb = preferences.getFloat(peqBandGainKey(legacyIndex), 0f)
@@ -155,11 +156,10 @@ class PeqActivity : AppCompatActivity() {
     }
 
     private fun setupPresetSpinner() {
-        val labels = resources.getStringArray(R.array.peq_presets)
         presetSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_item,
-            labels,
+            resources.getStringArray(R.array.peq_presets),
         ).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
@@ -183,177 +183,172 @@ class PeqActivity : AppCompatActivity() {
 
     private fun setupGlobalGain() {
         globalGainSlider = findViewById(R.id.peq_preamp)
-        globalGainInput = findViewById(R.id.peq_preamp_value)
+        globalGainValue = findViewById(R.id.peq_preamp_value)
         globalGainSlider.max = GLOBAL_GAIN_STEPS
-        bindGlobalGain()
+        globalGainSlider.progress = gainToProgress(globalGainDb)
+        globalGainValue.text = "${formatDb(globalGainDb)} dB"
         globalGainSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 globalGainDb = (progress / 10f - 12f).coerceIn(MIN_DB, MAX_DB)
-                bindingGlobalGain = true
-                globalGainInput.setText(formatDb(globalGainDb))
-                bindingGlobalGain = false
+                globalGainValue.text = "${formatDb(globalGainDb)} dB"
                 persistGlobalGain()
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
-        globalGainInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (bindingGlobalGain) return
-                s?.toString()?.toFloatOrNull()?.let { value ->
-                    setGlobalGain(value.coerceIn(MIN_DB, MAX_DB), updateInput = false)
-                }
-            }
-            override fun afterTextChanged(s: Editable?) = Unit
-        })
-        globalGainInput.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) bindGlobalGain()
-        }
-        globalGainInput.setOnEditorActionListener { _, _, _ ->
-            globalGainInput.clearFocus()
-            true
-        }
     }
 
-    private fun setupBands() {
-        val container = findViewById<LinearLayout>(R.id.peq_band_container)
-        val inflater = LayoutInflater.from(this)
+    private fun setupBandControls() {
+        bandCard = findViewById(R.id.peq_band_card)
+        activeBandTitle = findViewById(R.id.peq_active_band_title)
+        activeBandSummary = findViewById(R.id.peq_active_band_summary)
+        bandSelector = findViewById(R.id.peq_band_container)
+        filterContainer = findViewById(R.id.peq_filter_container)
+        gainSlider = findViewById(R.id.peq_band_gain_slider)
+        frequencySlider = findViewById(R.id.peq_frequency_slider)
+        qSlider = findViewById(R.id.peq_q_slider)
+        gainValue = findViewById(R.id.peq_gain_value)
+        frequencyValue = findViewById(R.id.peq_frequency_value)
+        qValue = findViewById(R.id.peq_q_value)
+
+        buildBandButtons()
+        buildFilterButtons()
+        setupBandSliders()
+        setupAdjustmentButtons()
+        setActiveBand(activeBandIndex)
+    }
+
+    private fun buildBandButtons() {
+        bandSelector.removeAllViews()
+        bandButtons.clear()
         bands.forEachIndexed { index, band ->
-            val card = inflater.inflate(R.layout.item_peq_band, container, false)
-                as MaterialCardView
-            container.addView(card)
-            val controls = BandControls(
-                card = card,
-                selectButton = card.findViewById(R.id.peq_band_select),
-                frequencyLabel = card.findViewById(R.id.peq_band_frequency_label),
-                gainLabel = card.findViewById(R.id.peq_band_gain_label),
-                filterGrid = card.findViewById(R.id.peq_band_filter_grid),
-                gainSlider = card.findViewById(R.id.peq_band_gain_slider),
-                gainInput = card.findViewById(R.id.peq_band_gain_input),
-                frequencyInput = card.findViewById(R.id.peq_band_frequency_input),
-                qInput = card.findViewById(R.id.peq_band_q_input),
-            )
-            bandControls += controls
-            buildFilterButtons(index, controls)
-            setupBandListeners(index, controls)
-            bindBand(index)
-        }
-        updateActiveBandUi()
-    }
-
-    private fun buildFilterButtons(index: Int, controls: BandControls) {
-        controls.filterGrid.removeAllViews()
-        FilterType.entries.forEachIndexed { filterIndex, filter ->
-            val button = TextView(this).apply {
-                text = filter.label
-                textSize = 10f
-                gravity = android.view.Gravity.CENTER
-                isClickable = true
-                isFocusable = true
+            val button = MaterialButton(this).apply {
+                text = band.index.toString()
+                textSize = 14f
+                isAllCaps = false
+                minWidth = dp(44)
+                minHeight = dp(44)
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(14)
                 setPadding(0, 0, 0, 0)
-                setOnClickListener {
-                    updateBand(index, bands[index].copy(filterType = filter))
-                }
+                contentDescription = getString(R.string.peq_band_number, band.index)
+                setOnClickListener { setActiveBand(index) }
             }
-            val params = GridLayout.LayoutParams(
-                GridLayout.spec(filterIndex / FILTER_COLUMNS),
-                GridLayout.spec(filterIndex % FILTER_COLUMNS),
-            ).apply {
-                width = dp(38)
-                height = dp(34)
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+            val params = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                marginEnd = dp(6)
             }
-            controls.filterGrid.addView(button, params)
+            bandSelector.addView(button, params)
+            bandButtons += button
         }
     }
 
-    private fun setupBandListeners(index: Int, controls: BandControls) {
-        controls.selectButton.setOnClickListener { setActiveBand(index) }
-        controls.gainSlider.max = BAND_GAIN_STEPS
-        controls.gainSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    updateBand(index, bands[index].copy(gainDb = progress / 10f - 12f))
+    private fun buildFilterButtons() {
+        filterContainer.removeAllViews()
+        filterButtons.clear()
+        PeqFilterType.entries.forEach { filter ->
+            val button = MaterialButton(this).apply {
+                text = filter.label
+                textSize = 13f
+                isAllCaps = false
+                minWidth = dp(44)
+                minHeight = dp(40)
+                insetTop = 0
+                insetBottom = 0
+                cornerRadius = dp(12)
+                setPadding(dp(8), 0, dp(8), 0)
+                setOnClickListener {
+                    updateBand(activeBandIndex, bands[activeBandIndex].copy(filterType = filter))
                 }
             }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(40),
+            ).apply {
+                marginEnd = dp(6)
+            }
+            filterContainer.addView(button, params)
+            filterButtons += button
+        }
+    }
+
+    private fun setupBandSliders() {
+        gainSlider.max = BAND_GAIN_STEPS
+        gainSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && !bindingControls) {
+                    updateBand(
+                        activeBandIndex,
+                        bands[activeBandIndex].copy(gainDb = progress / 10f - 12f),
+                    )
+                }
+            }
+
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
 
-        controls.card.findViewById<View>(R.id.peq_band_gain_down).setOnClickListener {
-            updateBand(index, bands[index].copy(gainDb = bands[index].gainDb - 0.1f))
-        }
-        controls.card.findViewById<View>(R.id.peq_band_gain_up).setOnClickListener {
-            updateBand(index, bands[index].copy(gainDb = bands[index].gainDb + 0.1f))
-        }
-        controls.card.findViewById<View>(R.id.peq_band_frequency_down).setOnClickListener {
-            updateBand(
-                index,
-                bands[index].copy(freqHz = bands[index].freqHz / FREQUENCY_STEP),
-            )
-        }
-        controls.card.findViewById<View>(R.id.peq_band_frequency_up).setOnClickListener {
-            updateBand(
-                index,
-                bands[index].copy(freqHz = bands[index].freqHz * FREQUENCY_STEP),
-            )
-        }
-        controls.card.findViewById<View>(R.id.peq_band_q_down).setOnClickListener {
-            updateBand(index, bands[index].copy(qFactor = bands[index].qFactor - 0.1f))
-        }
-        controls.card.findViewById<View>(R.id.peq_band_q_up).setOnClickListener {
-            updateBand(index, bands[index].copy(qFactor = bands[index].qFactor + 0.1f))
-        }
+        frequencySlider.max = FREQUENCY_SLIDER_STEPS
+        frequencySlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && !bindingControls) {
+                    val ratio = progress.toFloat() / FREQUENCY_SLIDER_STEPS
+                    val frequency = exp(
+                        ln(MIN_FREQUENCY.toDouble()) +
+                            ratio * ln(MAX_FREQUENCY / MIN_FREQUENCY).toDouble(),
+                    ).toFloat()
+                    updateBand(activeBandIndex, bands[activeBandIndex].copy(freqHz = frequency))
+                }
+            }
 
-        setupNumericInput(controls.gainInput, controls) { text ->
-            text.toFloatOrNull()?.let {
-                updateBand(index, bands[index].copy(gainDb = it), controls.gainInput)
-            }
-        }
-        setupNumericInput(controls.frequencyInput, controls) { text ->
-            text.toFloatOrNull()?.let {
-                updateBand(index, bands[index].copy(freqHz = it), controls.frequencyInput)
-            }
-        }
-        setupNumericInput(controls.qInput, controls) { text ->
-            text.toFloatOrNull()?.let {
-                updateBand(index, bands[index].copy(qFactor = it), controls.qInput)
-            }
-        }
-    }
-
-    private fun setupNumericInput(
-        input: EditText,
-        controls: BandControls,
-        onValueChanged: (String) -> Unit,
-    ) {
-        input.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (!controls.binding) onValueChanged(s?.toString().orEmpty())
-            }
-            override fun afterTextChanged(s: Editable?) = Unit
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
-        input.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                val index = bandControls.indexOf(controls)
-                if (index >= 0) bindBand(index)
+
+        qSlider.max = Q_SLIDER_STEPS
+        qSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && !bindingControls) {
+                    updateBand(
+                        activeBandIndex,
+                        bands[activeBandIndex].copy(qFactor = MIN_Q + progress / 100f),
+                    )
+                }
             }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+    }
+
+    private fun setupAdjustmentButtons() {
+        findViewById<View>(R.id.peq_gain_down).setOnClickListener {
+            adjustBand { copy(gainDb = gainDb - 0.1f) }
         }
-        input.setOnEditorActionListener { _, _, _ ->
-            input.clearFocus()
-            true
+        findViewById<View>(R.id.peq_gain_up).setOnClickListener {
+            adjustBand { copy(gainDb = gainDb + 0.1f) }
+        }
+        findViewById<View>(R.id.peq_frequency_down).setOnClickListener {
+            adjustBand { copy(freqHz = freqHz / FREQUENCY_STEP) }
+        }
+        findViewById<View>(R.id.peq_frequency_up).setOnClickListener {
+            adjustBand { copy(freqHz = freqHz * FREQUENCY_STEP) }
+        }
+        findViewById<View>(R.id.peq_q_down).setOnClickListener {
+            adjustBand { copy(qFactor = qFactor - 0.1f) }
+        }
+        findViewById<View>(R.id.peq_q_up).setOnClickListener {
+            adjustBand { copy(qFactor = qFactor + 0.1f) }
         }
     }
 
-    private fun updateBand(
-        index: Int,
-        updated: PeqBandModel,
-        preserveInput: EditText? = null,
-    ) {
+    private inline fun adjustBand(update: PeqBandModel.() -> PeqBandModel) {
+        updateBand(activeBandIndex, bands[activeBandIndex].update())
+    }
+
+    private fun updateBand(index: Int, updated: PeqBandModel) {
         if (index !in bands.indices) return
         bands[index] = updated.copy(
             gainDb = updated.gainDb.coerceIn(MIN_DB, MAX_DB),
@@ -361,86 +356,61 @@ class PeqActivity : AppCompatActivity() {
             qFactor = updated.qFactor.coerceIn(MIN_Q, MAX_Q),
         )
         persistBand(bands[index])
-        bindBand(index, preserveInput)
         curveView.setBands(bands, activeBandIndex)
+        bindActiveBand()
         markCustomPreset()
     }
 
-    private fun bindBand(index: Int, preserveInput: EditText? = null) {
-        if (index !in bands.indices || index !in bandControls.indices) return
-        val band = bands[index]
-        val controls = bandControls[index]
-        controls.binding = true
-        controls.selectButton.text = band.index.toString()
-        controls.frequencyLabel.text = formatFrequencyLabel(band.freqHz)
-        controls.gainLabel.text = formatDb(band.gainDb)
-        controls.gainSlider.progress = ((band.gainDb + 12f) * 10f).roundToInt()
-            .coerceIn(0, BAND_GAIN_STEPS)
-        if (preserveInput !== controls.gainInput) {
-            controls.gainInput.setText(formatDecimal(band.gainDb, 1))
+    private fun bindActiveBand() {
+        if (bands.isEmpty()) return
+        val band = bands[activeBandIndex]
+        bindingControls = true
+        gainSlider.progress = gainToProgress(band.gainDb)
+        frequencySlider.progress = frequencyToProgress(band.freqHz)
+        qSlider.progress = ((band.qFactor - MIN_Q) * 100f).roundToInt()
+            .coerceIn(0, Q_SLIDER_STEPS)
+        bindingControls = false
+
+        activeBandTitle.text = getString(R.string.peq_band_number, band.index)
+        activeBandSummary.text = "${band.filterType.label} • ${formatFrequencyLabel(band.freqHz)}"
+        gainValue.text = "${formatDb(band.gainDb)} dB"
+        frequencyValue.text = formatFrequencyLabel(band.freqHz)
+        qValue.text = formatDecimal(band.qFactor, 2)
+
+        filterButtons.forEachIndexed { index, button ->
+            val selected = PeqFilterType.entries[index] == band.filterType
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (selected) R.color.accent else R.color.surface),
+            )
+            button.strokeColor = ColorStateList.valueOf(
+                getColor(if (selected) R.color.accent_cyan else R.color.surface_outline),
+            )
+            button.setTextColor(getColor(if (selected) R.color.white else R.color.text_secondary))
         }
-        if (preserveInput !== controls.frequencyInput) {
-            controls.frequencyInput.setText(formatDecimal(band.freqHz, 0))
-        }
-        if (preserveInput !== controls.qInput) {
-            controls.qInput.setText(formatDecimal(band.qFactor, 1))
-        }
-        controls.filterGrid.children.forEachIndexed { filterIndex, view ->
-            val selected = FilterType.entries[filterIndex] == band.filterType
-            (view as TextView).apply {
-                setTextColor(getColor(if (selected) R.color.white else R.color.text_secondary))
-                backgroundTintList = ColorStateList.valueOf(
-                    getColor(if (selected) R.color.accent else R.color.surface),
-                )
-            }
-        }
-        controls.binding = false
     }
 
     private fun setActiveBand(index: Int) {
         if (index !in bands.indices) return
         activeBandIndex = index
         curveView.setActiveBand(index)
-        updateActiveBandUi()
-    }
-
-    private fun updateActiveBandUi() {
-        bandControls.forEachIndexed { index, controls ->
-            val active = index == activeBandIndex
-            controls.card.strokeColor = getColor(
-                if (active) R.color.accent_cyan else R.color.surface_outline,
+        bandButtons.forEachIndexed { buttonIndex, button ->
+            val active = buttonIndex == index
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (active) R.color.accent else R.color.surface),
             )
-            controls.selectButton.apply {
-                backgroundTintList = ColorStateList.valueOf(
-                    getColor(if (active) R.color.accent else R.color.surface),
-                )
-                strokeColor = ColorStateList.valueOf(
-                    getColor(if (active) R.color.accent_cyan else R.color.surface_outline),
-                )
-                setTextColor(getColor(R.color.white))
-                contentDescription = getString(R.string.peq_band_number, bands[index].index)
-            }
+            button.strokeColor = ColorStateList.valueOf(
+                getColor(if (active) R.color.accent_cyan else R.color.surface_outline),
+            )
+            button.setTextColor(getColor(if (active) R.color.white else R.color.text_secondary))
         }
+        bandCard.strokeColor = getColor(R.color.surface_outline)
+        bindActiveBand()
     }
 
-    private fun bindGlobalGain() {
-        bindingGlobalGain = true
-        globalGainSlider.progress = ((globalGainDb + 12f) * 10f).roundToInt()
-            .coerceIn(0, GLOBAL_GAIN_STEPS)
-        globalGainInput.setText(formatDb(globalGainDb))
-        bindingGlobalGain = false
-    }
-
-    private fun setGlobalGain(gain: Float, updateInput: Boolean = true) {
+    private fun setGlobalGain(gain: Float) {
         globalGainDb = gain.coerceIn(MIN_DB, MAX_DB)
-        if (updateInput) {
-            bindGlobalGain()
-        } else {
-            bindingGlobalGain = true
-            globalGainSlider.progress = ((globalGainDb + 12f) * 10f).roundToInt()
-                .coerceIn(0, GLOBAL_GAIN_STEPS)
-            bindingGlobalGain = false
-        }
+        globalGainSlider.progress = gainToProgress(globalGainDb)
+        globalGainValue.text = "${formatDb(globalGainDb)} dB"
         persistGlobalGain()
     }
 
@@ -492,16 +462,14 @@ class PeqActivity : AppCompatActivity() {
         }
         selectedPreset = preset
         saveAllValues()
-        bindGlobalGain()
-        bands.indices.forEach(::bindBand)
+        setGlobalGain(0f)
         curveView.setBands(bands, activeBandIndex)
-        curveView.setGlobalGain(globalGainDb)
+        setActiveBand(activeBandIndex.coerceIn(0, bands.lastIndex))
         setPreset(preset)
     }
 
     private fun markCustomPreset() {
-        if (selectedPreset == PRESET_CUSTOM) return
-        setPreset(PRESET_CUSTOM)
+        if (selectedPreset != PRESET_CUSTOM) setPreset(PRESET_CUSTOM)
     }
 
     private fun setPreset(preset: Int) {
@@ -526,18 +494,23 @@ class PeqActivity : AppCompatActivity() {
         }
     }
 
-    private fun formatDb(value: Float): String =
-        String.format(Locale.ROOT, "%+.1f", value)
+    private fun gainToProgress(gain: Float): Int =
+        ((gain + 12f) * 10f).roundToInt().coerceIn(0, BAND_GAIN_STEPS)
+
+    private fun frequencyToProgress(frequency: Float): Int {
+        val ratio = ln(frequency.coerceIn(MIN_FREQUENCY, MAX_FREQUENCY).toDouble() /
+            MIN_FREQUENCY.toDouble()) / ln(MAX_FREQUENCY / MIN_FREQUENCY).toDouble()
+        return (ratio * FREQUENCY_SLIDER_STEPS).roundToInt()
+            .coerceIn(0, FREQUENCY_SLIDER_STEPS)
+    }
+
+    private fun formatDb(value: Float): String = String.format(Locale.ROOT, "%+.1f", value)
 
     private fun formatDecimal(value: Float, decimals: Int): String =
         String.format(Locale.ROOT, "%.${decimals}f", value)
 
     private fun formatFrequencyLabel(frequencyHz: Float): String =
-        if (frequencyHz >= 1_000f) {
-            String.format(Locale.ROOT, "%.1f kHz", frequencyHz / 1_000f)
-        } else {
-            String.format(Locale.ROOT, "%.0f Hz", frequencyHz)
-        }
+        String.format(Locale.ROOT, "%.0f Hz", frequencyHz)
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).roundToInt()
@@ -559,7 +532,8 @@ class PeqActivity : AppCompatActivity() {
         const val MAX_Q = 10f
         const val GLOBAL_GAIN_STEPS = 240
         const val BAND_GAIN_STEPS = 240
-        const val FILTER_COLUMNS = 4
+        const val FREQUENCY_SLIDER_STEPS = 1_000
+        const val Q_SLIDER_STEPS = 990
         val FREQUENCY_STEP = 2.0.pow(1.0 / 12.0).toFloat()
 
         fun peqBandGainKey(index: Int) = "peq_band_${index}_gain"
