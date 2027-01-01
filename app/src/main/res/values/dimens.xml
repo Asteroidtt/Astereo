@@ -18,7 +18,7 @@
     <dimen name="settings_summary_text_size">13sp</dimen>
     <dimen name="settings_section_margin_top">24dp</dimen>
     <dimen name="settings_audio_section_margin_top">28dp</dimen>
-    <dimen name="settings_row_height">72dp</dimen>
-    <dimen name="settings_switch_height">72dp</dimen>
+    <dimen name="settings_row_height">64dp</dimen>
+    <dimen name="settings_switch_height">64dp</dimen>
     <dimen name="settings_bottom_padding">20dp</dimen>
 </resources>

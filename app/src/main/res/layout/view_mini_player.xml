@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mini_player"
+    android:layout_width="match_parent"
+    android:layout_height="76dp"
+    android:backgroundTint="#D9162442"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone"
+    app:cardBackgroundColor="#D9162442"
+    app:cardCornerRadius="24dp"
+    app:strokeColor="#334B719D"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="6dp">
+
+        <ImageView
+            android:id="@+id/mini_player_art"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_audio_cover"
+            android:contentDescription="@string/audio_cover"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_orbit_planet" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/mini_player_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/mini_player_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <ProgressBar
+                android:id="@+id/mini_player_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_marginTop="5dp"
+                android:max="1000"
+                android:progressBackgroundTint="#4AFFFFFF"
+                android:progressTint="@color/accent_cyan" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/mini_player_toggle"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_gradient_circle"
+            android:contentDescription="@string/play_pause"
+            android:padding="12dp"
+            android:src="@drawable/ic_pause"
+            android:tint="@color/black" />
+
+        <ImageButton
+            android:id="@+id/mini_player_next"
+            android:layout_width="42dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_player_icon_ripple"
+            android:contentDescription="@string/next_track"
+            android:padding="12dp"
+            android:src="@drawable/ic_skip_next"
+            android:tint="@color/white" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

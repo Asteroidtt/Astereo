@@ -1,0 +1,20 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="42dp"
+        android:height="42dp"
+        android:gravity="top|center_horizontal"
+        android:top="32dp">
+        <shape android:shape="oval">
+            <gradient
+                android:angle="270"
+                android:centerColor="#FF9365"
+                android:endColor="#FF4F9B"
+                android:startColor="#FFD94C" />
+        </shape>
+    </item>
+    <item
+        android:width="108dp"
+        android:height="108dp"
+        android:gravity="center"
+        android:drawable="@drawable/ic_launcher_foreground_art" />
+</layer-list>

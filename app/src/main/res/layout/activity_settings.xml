@@ -4,7 +4,7 @@
     android:id="@+id/settings_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black">
+    android:background="@android:color/transparent">
 
     <LinearLayout
         android:id="@+id/settings_content"
@@ -12,7 +12,7 @@
         android:layout_height="match_parent"
         android:layout_gravity="center_horizontal"
         android:animateLayoutChanges="true"
-        android:background="@color/black"
+        android:background="@android:color/transparent"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/settings_horizontal_padding">
 
@@ -67,45 +67,70 @@
             android:textSize="@dimen/settings_section_text_size"
             android:textStyle="bold" />
 
-        <LinearLayout
-            android:id="@+id/skip_duration_row"
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minHeight="@dimen/settings_row_height"
-            android:orientation="vertical"
-            android:paddingVertical="10dp">
+            android:layout_marginTop="10dp"
+            app:cardBackgroundColor="#B51A2741"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#332D4165"
+            app:strokeWidth="1dp">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/double_tap_skip_duration"
-                android:textColor="@color/white"
-                android:textSize="@dimen/settings_row_title_text_size" />
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp">
 
-            <TextView
-                android:id="@+id/skip_duration_value"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="@dimen/settings_summary_text_size" />
-        </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/skip_duration_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="@dimen/settings_row_height"
+                    android:orientation="vertical"
+                    android:paddingVertical="10dp">
 
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/remember_last_play_switch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="@dimen/settings_switch_height"
-            android:text="@string/remember_last_play"
-            android:textColor="@color/white"
-            android:textSize="@dimen/settings_row_title_text_size"
-            app:useMaterialThemeColors="false"
-            app:thumbTint="@color/accent_cyan"
-            app:trackTint="@color/text_secondary" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:drawableEnd="@drawable/ic_chevron_right"
+                        android:drawablePadding="8dp"
+                        android:text="@string/double_tap_skip_duration"
+                        android:textColor="@color/white"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/skip_duration_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#263751" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/remember_last_play_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/settings_switch_height"
+                    android:text="@string/remember_last_play"
+                    android:textColor="@color/white"
+                    android:textSize="13sp"
+                    app:thumbTint="@color/accent_cyan"
+                    app:trackTint="@color/text_secondary"
+                    app:useMaterialThemeColors="false" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:layout_width="match_parent"
@@ -116,59 +141,87 @@
             android:textSize="@dimen/settings_section_text_size"
             android:textStyle="bold" />
 
-        <LinearLayout
-            android:id="@+id/audio_channel_row"
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minHeight="@dimen/settings_row_height"
-            android:orientation="vertical">
+            android:layout_marginTop="10dp"
+            app:cardBackgroundColor="#B51A2741"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#332D4165"
+            app:strokeWidth="1dp">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/audio_channel"
-                android:textColor="@color/white"
-                android:textSize="@dimen/settings_row_title_text_size" />
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp">
 
-            <TextView
-                android:id="@+id/audio_channel_value"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="@dimen/settings_summary_text_size" />
-        </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/audio_channel_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="@dimen/settings_row_height"
+                    android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/peq_row"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minHeight="@dimen/settings_row_height"
-            android:orientation="vertical">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:drawableEnd="@drawable/ic_chevron_right"
+                        android:drawablePadding="8dp"
+                        android:text="@string/audio_channel"
+                        android:textColor="@color/white"
+                        android:textSize="13sp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/parametric_equalizer"
-                android:textColor="@color/white"
-                android:textSize="@dimen/settings_row_title_text_size" />
+                    <TextView
+                        android:id="@+id/audio_channel_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp" />
+                </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/peq_description"
-                android:textColor="@color/text_secondary"
-                android:textSize="@dimen/settings_summary_text_size" />
-        </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#263751" />
+
+                <LinearLayout
+                    android:id="@+id/peq_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="@dimen/settings_row_height"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:drawableEnd="@drawable/ic_chevron_right"
+                        android:drawablePadding="8dp"
+                        android:text="@string/parametric_equalizer"
+                        android:textColor="@color/white"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/peq_settings_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/peq_description"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
     </LinearLayout>

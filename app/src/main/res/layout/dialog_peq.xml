@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/peq_scroll_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black"
     android:fillViewport="true"
     android:overScrollMode="ifContentScrolls">
 
@@ -15,11 +15,11 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="8dp"
-        android:paddingBottom="24dp">
+        android:paddingBottom="18dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -27,10 +27,8 @@
                 android:id="@+id/peq_back"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_player_icon_ripple"
                 android:contentDescription="@string/back"
-                android:minWidth="48dp"
-                android:minHeight="48dp"
                 android:padding="12dp"
                 android:src="@drawable/ic_player_back"
                 app:tint="@color/white" />
@@ -38,13 +36,13 @@
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/parametric_equalizer"
                 android:textColor="@color/white"
-                android:textSize="20sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -59,6 +57,15 @@
                 app:useMaterialThemeColors="false" />
         </LinearLayout>
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="48dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/peq_description"
+            android:textColor="@color/text_secondary"
+            android:textSize="10sp" />
+
         <LinearLayout
             android:id="@+id/peq_controls_container"
             android:layout_width="match_parent"
@@ -67,113 +74,114 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_height="40dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="12dp"
-                    android:text="@string/preset"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/peq_preset_flat"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="3dp"
+                    android:text="@string/flat"
+                    android:textAllCaps="false"
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
+                    android:textSize="10sp"
+                    app:cornerRadius="18dp"
+                    app:strokeColor="@color/surface_outline" />
 
-                <Spinner
-                    android:id="@+id/peq_preset"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/peq_preset_bass"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="36dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1.35"
+                    android:paddingHorizontal="2dp"
+                    android:text="@string/bass_boost"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    app:cornerRadius="18dp"
+                    app:strokeColor="@color/surface_outline" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/peq_preset_vocal"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_peq_input"
-                    android:paddingHorizontal="12dp"
-                    android:spinnerMode="dropdown" />
+                    android:paddingHorizontal="2dp"
+                    android:text="@string/vocal"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    app:cornerRadius="18dp"
+                    app:strokeColor="@color/surface_outline" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/peq_preset_treble"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="@string/treble"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    app:cornerRadius="18dp"
+                    app:strokeColor="@color/surface_outline" />
             </LinearLayout>
 
-            <LinearLayout
+            <Spinner
+                android:id="@+id/peq_preset"
+                android:layout_width="1dp"
+                android:layout_height="1dp"
+                android:visibility="gone" />
+
+            <androidx.core.widget.NestedScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/peq_global_gain"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <SeekBar
-                    android:id="@+id/peq_preamp"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:max="240"
-                    android:progressTint="@color/accent_cyan"
-                    android:thumbTint="@color/white" />
-
-                <TextView
-                    android:id="@+id/peq_preamp_value"
-                    android:layout_width="68dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <com.example.mplayer.PeqCurveView
-                android:id="@+id/peq_curve"
-                android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:layout_marginHorizontal="12dp"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_peq_curve"
-                android:padding="4dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/peq_bands"
-                android:textColor="@color/accent_cyan"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:clipToPadding="false"
-                android:overScrollMode="ifContentScrolls"
-                android:scrollbars="none">
+                android:visibility="gone">
 
                 <LinearLayout
                     android:id="@+id/peq_band_container"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal" />
-            </HorizontalScrollView>
+            </androidx.core.widget.NestedScrollView>
+
+            <com.example.mplayer.PeqCurveView
+                android:id="@+id/peq_curve"
+                android:layout_width="match_parent"
+                android:layout_height="152dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_peq_curve"
+                android:padding="5dp" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/peq_band_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/surface"
-                app:cardCornerRadius="16dp"
+                android:layout_marginTop="10dp"
+                app:cardBackgroundColor="#B51A2741"
+                app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/surface_outline"
+                app:strokeColor="#332D4165"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="10dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -187,7 +195,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:textColor="@color/white"
-                            android:textSize="16sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -195,15 +203,37 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="9sp" />
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/peq_filter_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="9sp" />
+
+                    <Spinner
+                        android:id="@+id/peq_filter_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:background="@drawable/bg_peq_input"
+                        android:paddingHorizontal="10dp"
+                        android:spinnerMode="dropdown" />
+
+                    <TextView
+                        android:id="@+id/peq_filter_description"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="9sp" />
 
                     <HorizontalScrollView
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:overScrollMode="ifContentScrolls"
-                        android:scrollbars="none">
+                        android:layout_height="1dp"
+                        android:visibility="gone">
 
                         <LinearLayout
                             android:id="@+id/peq_filter_container"
@@ -215,233 +245,291 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="0dp"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/peq_gain_label"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="14sp" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/peq_gain_value"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/white"
-                            android:textSize="14sp" />
-                    </LinearLayout>
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/peq_gain_label"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                            <TextView
+                                android:id="@+id/peq_gain_value"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/white"
+                                android:textSize="10sp" />
+                        </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_gain_down"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/decrease_gain"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="−"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <SeekBar
-                            android:id="@+id/peq_band_gain_slider"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_weight="1"
-                            android:max="240"
-                            android:progressTint="@color/accent_cyan"
-                            android:thumbTint="@color/white" />
+                            <TextView
+                                android:id="@+id/peq_gain_down"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/decrease_gain"
+                                android:gravity="center"
+                                android:text="−"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_gain_up"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/increase_gain"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="+"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
-                    </LinearLayout>
+                            <SeekBar
+                                android:id="@+id/peq_band_gain_slider"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:max="240"
+                                android:progressTint="@color/accent_cyan"
+                                android:thumbTint="@color/white" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/peq_frequency_label"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="14sp" />
-
-                        <TextView
-                            android:id="@+id/peq_frequency_value"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="end"
-                            android:textColor="@color/white"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_frequency_down"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/decrease_frequency"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="−"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
-
-                        <SeekBar
-                            android:id="@+id/peq_frequency_slider"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_weight="1"
-                            android:max="1000"
-                            android:progressTint="@color/accent_cyan"
-                            android:thumbTint="@color/white" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_frequency_up"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/increase_frequency"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="+"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
+                            <TextView
+                                android:id="@+id/peq_gain_up"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/increase_gain"
+                                android:gravity="center"
+                                android:text="+"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/peq_q_label"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="14sp" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/peq_q_value"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="end"
-                            android:textColor="@color/white"
-                            android:textSize="14sp" />
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/peq_frequency_label"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
+
+                            <TextView
+                                android:id="@+id/peq_frequency_value"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/white"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/peq_frequency_down"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/decrease_frequency"
+                                android:gravity="center"
+                                android:text="−"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/peq_frequency_slider"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:max="1000"
+                                android:progressTint="@color/accent_cyan"
+                                android:thumbTint="@color/white" />
+
+                            <TextView
+                                android:id="@+id/peq_frequency_up"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/increase_frequency"
+                                android:gravity="center"
+                                android:text="+"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_q_down"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/decrease_q"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="−"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <SeekBar
-                            android:id="@+id/peq_q_slider"
-                            android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_weight="1"
-                            android:max="990"
-                            android:progressTint="@color/accent_cyan"
-                            android:thumbTint="@color/white" />
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/peq_q_label"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/peq_q_up"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:contentDescription="@string/increase_q"
-                            android:minWidth="44dp"
-                            android:minHeight="44dp"
-                            android:text="+"
-                            android:textColor="@color/accent_cyan"
-                            android:textSize="20sp"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/surface_outline" />
+                            <TextView
+                                android:id="@+id/peq_q_value"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/white"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/peq_q_down"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/decrease_q"
+                                android:gravity="center"
+                                android:text="−"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/peq_q_slider"
+                                android:layout_width="0dp"
+                                android:layout_height="38dp"
+                                android:layout_weight="1"
+                                android:max="990"
+                                android:progressTint="@color/accent_cyan"
+                                android:thumbTint="@color/white" />
+
+                            <TextView
+                                android:id="@+id/peq_q_up"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_peq_adjustment"
+                                android:contentDescription="@string/increase_q"
+                                android:gravity="center"
+                                android:text="+"
+                                android:textColor="@color/accent_cyan"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                app:cardBackgroundColor="#B51A2741"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="#332D4165"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="8dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/preamp"
+                        android:textColor="@color/white"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <SeekBar
+                        android:id="@+id/peq_preamp"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:max="240"
+                        android:progressTint="@color/accent_cyan"
+                        android:thumbTint="@color/white" />
+
+                    <TextView
+                        android:id="@+id/peq_preamp_value"
+                        android:layout_width="56dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:textColor="@color/accent_cyan"
+                        android:textSize="10sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="end"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/peq_reset"
                     style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
                     android:text="@string/reset_flat"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:cornerRadius="22dp"
                     app:strokeColor="@color/surface_outline" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/peq_save_preset"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
                     android:text="@string/save_preset"
                     android:textAllCaps="false"
-                    android:textColor="@color/white"
-                    app:backgroundTint="@color/accent"
-                    app:cornerRadius="20dp" />
+                    android:textColor="@color/black"
+                    android:textSize="11sp"
+                    app:backgroundTint="@color/accent_cyan"
+                    app:cornerRadius="22dp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

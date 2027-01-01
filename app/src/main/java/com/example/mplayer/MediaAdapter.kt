@@ -3,6 +3,8 @@ package com.example.mplayer
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -69,12 +71,34 @@ class MediaAdapter(
     override fun onBindViewHolder(holder: MediaViewHolder, position: Int) {
         if (holder.viewType == VIEW_TYPE_FOLDER) {
             val folder = filteredFolders[position]
+            val context = holder.itemView.context
             holder.title.text = folder.bucketName
-            holder.details.text = holder.itemView.context.resources.getQuantityString(
+            holder.details.text = context.resources.getQuantityString(
                 R.plurals.folder_media_count,
                 folder.mediaCount,
                 folder.mediaCount,
             )
+            val accentColor = context.getColor(FOLDER_ACCENTS[position % FOLDER_ACCENTS.size])
+            holder.folderIcon?.apply {
+                imageTintList = android.content.res.ColorStateList.valueOf(accentColor)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setGradientType(GradientDrawable.RADIAL_GRADIENT)
+                    setGradientCenter(0.5f, 0.5f)
+                    setGradientRadius(24 * context.resources.displayMetrics.density)
+                    setColors(
+                        intArrayOf(
+                            Color.argb(
+                                110,
+                                Color.red(accentColor),
+                                Color.green(accentColor),
+                                Color.blue(accentColor),
+                            ),
+                            Color.TRANSPARENT,
+                        ),
+                    )
+                }
+            }
             holder.itemView.setOnClickListener {
                 val adapterPosition = holder.bindingAdapterPosition
                 if (adapterPosition != RecyclerView.NO_POSITION) onFolderClick(adapterPosition)
@@ -123,6 +147,8 @@ class MediaAdapter(
     override fun getItemCount(): Int =
         if (isFolderMode) filteredFolders.size else filteredMediaList.size
 
+    fun isShowingFolders(): Boolean = isFolderMode
+
     override fun onViewRecycled(holder: MediaViewHolder) {
         holder.thumbnailFuture?.cancel(true)
         holder.thumbnailFuture = null
@@ -158,7 +184,7 @@ class MediaAdapter(
 
     private fun showThumbnailPlaceholder(imageView: ImageView, isVideo: Boolean) {
         imageView.setImageResource(
-            if (isVideo) R.drawable.ic_video_placeholder else R.drawable.ic_audio_placeholder,
+            if (isVideo) R.drawable.ic_video_placeholder else R.drawable.ic_orbit_planet,
         )
         imageView.imageTintList = android.content.res.ColorStateList.valueOf(
             imageView.context.getColor(
@@ -190,12 +216,21 @@ class MediaAdapter(
             if (viewType == VIEW_TYPE_MEDIA) view.findViewById(R.id.media_progress) else null
         val thumbnail: ImageView? =
             if (viewType == VIEW_TYPE_MEDIA) view.findViewById(R.id.ivThumbnail) else null
+        val folderIcon: ImageView? =
+            if (viewType == VIEW_TYPE_FOLDER) view.findViewById(R.id.folder_icon) else null
         var thumbnailFuture: Future<*>? = null
     }
 
     companion object {
         private const val VIEW_TYPE_MEDIA = 0
         private const val VIEW_TYPE_FOLDER = 1
+        private val FOLDER_ACCENTS = intArrayOf(
+            R.color.folder_cyan,
+            R.color.folder_pink,
+            R.color.folder_orange,
+            R.color.folder_green,
+            R.color.folder_yellow,
+        )
         private val thumbnailExecutor = Executors.newFixedThreadPool(3)
     }
 }

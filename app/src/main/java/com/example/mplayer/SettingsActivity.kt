@@ -18,6 +18,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 class SettingsActivity : AppCompatActivity() {
     private lateinit var settingsRoot: FrameLayout
     private lateinit var settingsContent: LinearLayout
+    private lateinit var peqSettingsSummary: TextView
     private val preferences by lazy {
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     }
@@ -34,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         setContentView(R.layout.activity_settings)
         settingsRoot = findViewById(R.id.settings_root)
+        settingsRoot.background = GalaxyBackgroundDrawable()
         settingsContent = findViewById(R.id.settings_content)
         ViewCompat.setOnApplyWindowInsetsListener(settingsRoot) { view, windowInsets ->
             val safeInsets = windowInsets.getInsets(
@@ -102,6 +104,29 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.peq_row).setOnClickListener {
             startActivity(android.content.Intent(this, PeqActivity::class.java))
         }
+        peqSettingsSummary = findViewById(R.id.peq_settings_summary)
+        updatePeqSettingsSummary()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::peqSettingsSummary.isInitialized) updatePeqSettingsSummary()
+    }
+
+    private fun updatePeqSettingsSummary() {
+        val peqEnabled = preferences.getBoolean(PeqActivity.PREF_PEQ_ENABLED, false)
+        val preset = preferences.getInt(
+            PeqActivity.PREF_PEQ_PRESET,
+            PeqActivity.PRESET_CUSTOM,
+        ).coerceIn(PeqActivity.PRESET_FLAT, PeqActivity.PRESET_CUSTOM)
+        val presetName = resources.getStringArray(R.array.peq_presets)[preset]
+        peqSettingsSummary.text = getString(
+            R.string.settings_peq_summary,
+            getString(
+                if (peqEnabled) R.string.peq_status_enabled else R.string.peq_status_disabled,
+            ),
+            presetName,
+        )
     }
 
     private fun applyResponsiveWidth() {

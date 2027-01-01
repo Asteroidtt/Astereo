@@ -79,10 +79,10 @@ class PeqCurveView @JvmOverloads constructor(
         if (width <= 0 || height <= 0) return
 
         val plot = Plot(
-            left = paddingLeft + dp(42f),
-            top = paddingTop + dp(12f),
+            left = paddingLeft + dp(8f),
+            top = paddingTop + dp(8f),
             right = width - paddingRight - dp(8f),
-            bottom = height - paddingBottom - dp(28f),
+            bottom = height - paddingBottom - dp(8f),
         )
         if (plot.right <= plot.left || plot.bottom <= plot.top) return
 
@@ -138,29 +138,11 @@ class PeqCurveView @JvmOverloads constructor(
         dbTicks.forEach { db ->
             val y = yForGain(db, plot)
             canvas.drawLine(plot.left, y, plot.right, y, gridPaint)
-            labelPaint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(
-                "${db.toInt()} dB",
-                plot.left - dp(6f),
-                y + labelPaint.textSize * 0.35f,
-                labelPaint,
-            )
         }
 
-        FREQUENCY_TICKS.forEachIndexed { index, frequency ->
+        FREQUENCY_TICKS.forEach { frequency ->
             val x = xForFrequency(frequency.toFloat(), plot)
             canvas.drawLine(x, plot.top, x, plot.bottom, gridPaint)
-            labelPaint.textAlign = when (index) {
-                0 -> Paint.Align.LEFT
-                FREQUENCY_TICKS.lastIndex -> Paint.Align.RIGHT
-                else -> Paint.Align.CENTER
-            }
-            canvas.drawText(
-                formatFrequency(frequency),
-                x,
-                plot.bottom + dp(17f),
-                labelPaint,
-            )
         }
     }
 
@@ -254,10 +236,10 @@ class PeqCurveView @JvmOverloads constructor(
     private fun findNearestBand(touchX: Float, touchY: Float): Int {
         if (bands.isEmpty()) return -1
         val plot = Plot(
-            left = paddingLeft + dp(42f),
-            top = paddingTop + dp(12f),
+            left = paddingLeft + dp(8f),
+            top = paddingTop + dp(8f),
             right = width - paddingRight - dp(8f),
-            bottom = height - paddingBottom - dp(28f),
+            bottom = height - paddingBottom - dp(8f),
         )
         val maxDistance = dp(24f) * dp(24f)
         var nearest = -1
@@ -276,10 +258,10 @@ class PeqCurveView @JvmOverloads constructor(
 
     private fun updateDraggedBand(touchX: Float, touchY: Float) {
         val plot = Plot(
-            left = paddingLeft + dp(42f),
-            top = paddingTop + dp(12f),
+            left = paddingLeft + dp(8f),
+            top = paddingTop + dp(8f),
             right = width - paddingRight - dp(8f),
-            bottom = height - paddingBottom - dp(28f),
+            bottom = height - paddingBottom - dp(8f),
         )
         if (draggingBandIndex !in bands.indices) return
         val frequencyRatio =

@@ -29,6 +29,8 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.NumberPicker
+import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,8 +57,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerControlView
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.card.MaterialCardView
@@ -115,17 +116,38 @@ class MainActivity : AppCompatActivity() {
     private lateinit var topBar: View
     private lateinit var playerContainer: FrameLayout
     private lateinit var playerView: androidx.media3.ui.PlayerView
+    private lateinit var audioPlayerScreen: FrameLayout
+    private lateinit var audioPlayerContent: LinearLayout
     private lateinit var audioCoverCard: MaterialCardView
     private lateinit var audioCoverView: ImageView
+    private lateinit var audioPlayerTitle: TextView
+    private lateinit var audioPlayerArtist: TextView
+    private lateinit var audioPlayerFormat: TextView
+    private lateinit var audioPlayerPosition: TextView
+    private lateinit var audioPlayerDuration: TextView
+    private lateinit var audioPlayerNextTrack: TextView
+    private lateinit var audioPlayerSeek: SeekBar
+    private lateinit var audioPlayerToggle: ImageButton
+    private lateinit var miniPlayer: MaterialCardView
+    private lateinit var miniPlayerArt: ImageView
+    private lateinit var miniPlayerTitle: TextView
+    private lateinit var miniPlayerArtist: TextView
+    private lateinit var miniPlayerProgress: ProgressBar
+    private lateinit var miniPlayerToggle: ImageButton
+    private lateinit var playAllFoldersButton: View
+    private lateinit var mainTitle: TextView
+    private lateinit var mainSubtitle: TextView
+    private lateinit var mediaSectionTitle: TextView
     private lateinit var nowPlaying: TextView
     private lateinit var audioInfo: TextView
     private lateinit var playerDivider: View
     private lateinit var emptyState: TextView
     private lateinit var resumeCard: View
+    private lateinit var resumeArt: ImageView
     private lateinit var resumeMediaTitle: TextView
     private lateinit var resumePosition: TextView
     private lateinit var resumeProgress: android.widget.ProgressBar
-    private lateinit var openFileFab: com.google.android.material.floatingactionbutton.FloatingActionButton
+    private lateinit var openFileFab: ImageButton
     private lateinit var controllerTopBar: View
     private lateinit var controllerBottomBar: View
     private lateinit var mediaAdapter: MediaAdapter
@@ -136,8 +158,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var clearSearchButton: ImageButton
     private lateinit var folderToolbar: View
     private lateinit var currentFolderTitle: TextView
-    private lateinit var aspectRatioButton: TextView
+    private lateinit var aspectRatioButton: ImageButton
     private lateinit var titleText: TextView
+    private lateinit var videoSubtitleText: TextView
     private lateinit var gestureOverlay: FrameLayout
     private lateinit var brightnessIndicator: View
     private lateinit var volumeIndicator: View
@@ -218,7 +241,11 @@ class MainActivity : AppCompatActivity() {
     private var playbackRequestId = 0
     private var artworkMetadataRequestKey: String? = null
     private var audioCoverLoadKey: String? = null
+    private var resumeArtworkUri: String? = null
     private var isFullscreen = false
+    private var isAudioPlayerOpen = false
+    private var miniArtworkUri: String? = null
+    private var bottomSystemInset = 0
     private var aspectRatioMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
     private val playbackProgressStore by lazy {
         PlaybackProgressStore(this)
@@ -227,6 +254,15 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     }
     private lateinit var fullscreenBackCallback: OnBackPressedCallback
+    private val audioProgressTicker = object : Runnable {
+        override fun run() {
+            if (!::audioPlayerScreen.isInitialized ||
+                audioPlayerScreen.visibility != View.VISIBLE
+            ) return
+            updateAudioPlayerProgress()
+            gestureHandler.postDelayed(this, 500L)
+        }
+    }
 
     private val permissionRequest = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -256,8 +292,28 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         appRoot = findViewById(R.id.app_root)
+        appRoot.background = GalaxyBackgroundDrawable()
         rootContent = findViewById(R.id.main_content)
         appRoot.post { applyResponsiveLayout() }
+        audioPlayerScreen = findViewById(R.id.audio_player_screen)
+        audioPlayerContent = findViewById(R.id.audio_player_content)
+        audioPlayerTitle = findViewById(R.id.audio_player_title)
+        audioPlayerArtist = findViewById(R.id.audio_player_artist)
+        audioPlayerFormat = findViewById(R.id.audio_player_format)
+        audioPlayerPosition = findViewById(R.id.audio_player_position)
+        audioPlayerDuration = findViewById(R.id.audio_player_duration)
+        audioPlayerNextTrack = findViewById(R.id.audio_player_next_track)
+        audioPlayerSeek = findViewById(R.id.audio_player_seek)
+        audioPlayerToggle = findViewById(R.id.audio_player_toggle)
+        miniPlayer = findViewById(R.id.mini_player)
+        miniPlayerArt = findViewById(R.id.mini_player_art)
+        miniPlayerTitle = findViewById(R.id.mini_player_title)
+        miniPlayerArtist = findViewById(R.id.mini_player_artist)
+        miniPlayerProgress = findViewById(R.id.mini_player_progress)
+        miniPlayerToggle = findViewById(R.id.mini_player_toggle)
+        mainSubtitle = findViewById(R.id.main_subtitle)
+        mainTitle = findViewById(R.id.main_title)
+        mediaSectionTitle = findViewById(R.id.media_section_title)
         topBar = findViewById(R.id.top_bar)
         playerContainer = findViewById(R.id.player_container)
         playerView = findViewById(R.id.player_view)
@@ -271,15 +327,65 @@ class MainActivity : AppCompatActivity() {
         playerDivider = findViewById(R.id.player_divider)
         emptyState = findViewById(R.id.empty_state)
         resumeCard = findViewById(R.id.resume_card)
+        resumeArt = findViewById(R.id.resume_art)
         resumeMediaTitle = findViewById(R.id.resume_media_title)
         resumePosition = findViewById(R.id.resume_position)
         resumeProgress = findViewById(R.id.resume_progress)
         openFileFab = findViewById(R.id.fabOpenFile)
+        playAllFoldersButton = findViewById(R.id.btn_play_all_folders)
         mediaTabs = findViewById(R.id.media_tabs)
         mediaList = findViewById(R.id.media_list)
         mediaSearchContainer = findViewById(R.id.media_search_container)
         mediaSearch = findViewById(R.id.media_search)
         clearSearchButton = findViewById(R.id.clear_search)
+        findViewById<View>(R.id.audio_player_back).setOnClickListener {
+            hideAudioPlayerScreen()
+        }
+        findViewById<View>(R.id.audio_player_more).setOnClickListener {
+            showMoreOptions()
+        }
+        findViewById<View>(R.id.audio_player_previous).setOnClickListener {
+            controller?.seekToPreviousMediaItem()
+        }
+        findViewById<View>(R.id.audio_player_next).setOnClickListener {
+            controller?.seekToNextMediaItem()
+        }
+        findViewById<View>(R.id.audio_player_peq).setOnClickListener { showEqualizer() }
+        findViewById<View>(R.id.audio_player_timer).setOnClickListener {
+            showSleepTimerDialog()
+        }
+        findViewById<View>(R.id.audio_player_open).setOnClickListener {
+            openDocument.launch(arrayOf("audio/*"))
+        }
+        audioPlayerToggle.setOnClickListener { togglePlayback() }
+        miniPlayer.setOnClickListener { showAudioPlayerScreen() }
+        miniPlayerToggle.setOnClickListener { togglePlayback() }
+        findViewById<View>(R.id.mini_player_next).setOnClickListener {
+            controller?.seekToNextMediaItem()
+        }
+        findViewById<View>(R.id.btn_search).setOnClickListener {
+            val opening = mediaSearchContainer.visibility != View.VISIBLE
+            mediaSearchContainer.visibility = if (opening) View.VISIBLE else View.GONE
+            if (!opening && !mediaSearch.text.isNullOrEmpty()) mediaSearch.text?.clear()
+        }
+        audioPlayerSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val duration = controller?.duration ?: return
+                if (duration > 0L && duration != C.TIME_UNSET) {
+                    audioPlayerPosition.text = formatPlaybackTime(duration * progress / 1_000L)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val duration = controller?.duration ?: return
+                if (duration > 0L && duration != C.TIME_UNSET) {
+                    controller?.seekTo(duration * (seekBar?.progress ?: 0) / 1_000L)
+                }
+            }
+        })
         folderToolbar = findViewById(R.id.folder_toolbar)
         currentFolderTitle = findViewById(R.id.current_folder_title)
         updateResumeCard()
@@ -288,6 +394,7 @@ class MainActivity : AppCompatActivity() {
         }
         aspectRatioButton = playerView.findViewById(R.id.btn_aspect_ratio)
         titleText = playerView.findViewById(R.id.tv_video_title)
+        videoSubtitleText = playerView.findViewById(R.id.tv_video_subtitle)
         gestureOverlay = findViewById(R.id.gesture_overlay)
         brightnessIndicator = findViewById(R.id.brightness_indicator)
         volumeIndicator = findViewById(R.id.volume_indicator)
@@ -358,6 +465,7 @@ class MainActivity : AppCompatActivity() {
         fullscreenBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 when {
+                    isAudioPlayerOpen -> hideAudioPlayerScreen()
                     isFullscreen -> toggleFullscreen()
                     isInsideFolderView -> requestExitFolderView()
                 }
@@ -389,28 +497,20 @@ class MainActivity : AppCompatActivity() {
             val topPadding = if (isFullscreen) 0 else {
                 resources.getDimensionPixelSize(R.dimen.main_top_padding)
             }
+            bottomSystemInset = safeInsets.bottom
             view.setPadding(
                 horizontalPadding + safeInsets.left,
                 topPadding + safeInsets.top,
                 horizontalPadding + safeInsets.right,
                 0,
             )
-            mediaList.setPadding(
-                mediaList.paddingLeft,
-                mediaList.paddingTop,
-                mediaList.paddingRight,
-                dp(4) + safeInsets.bottom + dp(80),
-            )
-            (openFileFab.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
-                params.bottomMargin = dp(16) + safeInsets.bottom
-                openFileFab.layoutParams = params
-            }
+            updateFolderControls()
             windowInsets
         }
 
         mediaTabs.addTab(mediaTabs.newTab().setText(R.string.media_all))
-        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.video))
         mediaTabs.addTab(mediaTabs.newTab().setText(R.string.audio))
+        mediaTabs.addTab(mediaTabs.newTab().setText(R.string.video))
         mediaTabs.addTab(mediaTabs.newTab().setText(R.string.folder))
         mediaTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
@@ -418,6 +518,7 @@ class MainActivity : AppCompatActivity() {
                     mediaTabs.getTabAt(TAB_FOLDER)?.select()
                     return
                 }
+                updateMainHeader()
                 renderSelectedMedia()
             }
 
@@ -427,7 +528,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         mediaList.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
+            layoutManager = GridLayoutManager(this@MainActivity, 1)
             adapter = mediaAdapter
         }
         mediaSearch.doAfterTextChanged { editable ->
@@ -455,7 +556,25 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        playAllFoldersButton.setOnClickListener {
+            if (allMediaList.isNotEmpty()) playMediaQueue(allMediaList, 0)
+        }
+        audioPlayerScreen.setOnClickListener { }
         ViewCompat.requestApplyInsets(rootContent)
+        ViewCompat.setOnApplyWindowInsetsListener(audioPlayerContent) { view, windowInsets ->
+            val safeInsets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            view.setPadding(
+                dp(22) + safeInsets.left,
+                dp(8) + safeInsets.top,
+                dp(22) + safeInsets.right,
+                dp(12) + safeInsets.bottom,
+            )
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(audioPlayerScreen)
         updateFolderControls()
 
         connectToPlaybackService()
@@ -517,6 +636,12 @@ class MainActivity : AppCompatActivity() {
             contentParams.gravity =
                 android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
             rootContent.layoutParams = contentParams
+            (miniPlayer.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.width = minOf(availableWidth - dp(28), contentWidth)
+                params.gravity = android.view.Gravity.BOTTOM or
+                    android.view.Gravity.CENTER_HORIZONTAL
+                miniPlayer.layoutParams = params
+            }
         }
         topBar.layoutParams = topBar.layoutParams.apply {
             height = resources.getDimensionPixelSize(R.dimen.top_bar_height)
@@ -524,11 +649,7 @@ class MainActivity : AppCompatActivity() {
         playerContainer.layoutParams = (playerContainer.layoutParams as LinearLayout.LayoutParams)
             .apply {
                 if (!isFullscreen) {
-                    height = resources.getDimensionPixelSize(
-                        if (::audioCoverCard.isInitialized &&
-                            audioCoverCard.visibility == View.VISIBLE
-                        ) R.dimen.player_audio_height else R.dimen.player_height,
-                    )
+                    height = resources.getDimensionPixelSize(R.dimen.player_height)
                     topMargin = resources.getDimensionPixelSize(R.dimen.player_top_margin)
                 }
             }
@@ -550,22 +671,13 @@ class MainActivity : AppCompatActivity() {
     private fun initializeAudioCover() {
         audioCoverCard = layoutInflater.inflate(
             R.layout.view_audio_cover,
-            playerView,
+            findViewById(R.id.audio_artwork_container),
             false,
         ) as MaterialCardView
         audioCoverView = audioCoverCard.findViewById(R.id.ivAudioCover)
         val coverSize = resources.getDimensionPixelSize(R.dimen.audio_cover_size)
-        val controllerIndex = (0 until playerView.childCount).firstOrNull { index ->
-            playerView.getChildAt(index) is PlayerControlView
-        } ?: error("PlayerView controller is missing")
-        val controllerView = playerView.getChildAt(controllerIndex)
-        controllerView.elevation = maxOf(
-            controllerView.elevation,
-            resources.displayMetrics.density * 9f,
-        )
-        playerView.addView(
+        findViewById<FrameLayout>(R.id.audio_artwork_container).addView(
             audioCoverCard,
-            controllerIndex,
             FrameLayout.LayoutParams(coverSize, coverSize, android.view.Gravity.CENTER),
         )
     }
@@ -580,36 +692,44 @@ class MainActivity : AppCompatActivity() {
             mimeType?.startsWith("video/") == true ||
             hasVideoTrack
         val isAudio = uri != null && !isVideo
-        if (isAudio && !screenLocked) playerView.showController()
         updateAudioPlayerMetadata(mediaItem, mediaModel, isVideo)
         if (uri == null || isVideo) {
+            if (isVideo) updateVideoSubtitle(mediaItem, mediaModel)
             audioCoverLoadKey = null
             audioCoverCard.visibility = View.GONE
             audioCoverView.setImageDrawable(null)
+            miniArtworkUri = null
+            if (isAudioPlayerOpen) hideAudioPlayerScreen()
+            miniPlayer.visibility = View.GONE
+            playerContainer.visibility = if (isVideo) View.VISIBLE else View.GONE
             applyResponsiveLayout()
+            updateFolderControls()
             return
         }
 
+        playerContainer.visibility = View.GONE
+        audioPlayerScreen.visibility =
+            if (isAudioPlayerOpen) View.VISIBLE else View.GONE
+        rootContent.visibility = if (isAudioPlayerOpen) View.GONE else View.VISIBLE
         val key = uri.toString()
         if (audioCoverLoadKey == key && audioCoverCard.visibility == View.VISIBLE) return
         audioCoverLoadKey = key
         audioCoverCard.visibility = View.VISIBLE
-        audioCoverView.setImageDrawable(null)
+        audioCoverView.setImageResource(R.drawable.ic_orbit_planet)
+        updateMiniPlayer()
+        updateAudioPlayerScreen()
         applyResponsiveLayout()
         lifecycleScope.launch {
             val bitmap = withContext(Dispatchers.IO) {
                 val targetSize = resources.getDimensionPixelSize(R.dimen.audio_cover_size)
                 MediaArtworkLoader.loadArtworkBitmap(this@MainActivity, uri, targetSize)
-                    ?: MediaArtworkLoader.loadAppLogo(this@MainActivity, targetSize)
             }
             if (audioCoverLoadKey != key || isDestroyed) {
                 bitmap?.recycle()
                 return@launch
             }
             if (bitmap == null) {
-                audioCoverView.setImageResource(R.drawable.ic_audio_placeholder)
-                audioCoverView.imageTintList =
-                    android.content.res.ColorStateList.valueOf(getColor(R.color.accent_cyan))
+                audioCoverView.setImageResource(R.drawable.ic_orbit_planet)
             } else {
                 audioCoverView.imageTintList = null
                 audioCoverView.setImageBitmap(bitmap)
@@ -663,6 +783,166 @@ class MainActivity : AppCompatActivity() {
             artistOrFormat,
             modes[modeIndex],
         )
+        updateAudioPlayerScreen()
+        updateMiniPlayer()
+    }
+
+    private fun updateVideoSubtitle(
+        mediaItem: PlayerMediaItem?,
+        mediaModel: MediaItemModel? = allMediaList.firstOrNull {
+            it.uri == mediaItem?.localConfiguration?.uri
+        },
+    ) {
+        if (!::videoSubtitleText.isInitialized) return
+        val fileType = mediaModel?.fileType?.takeIf(String::isNotBlank)
+            ?: mediaItem?.localConfiguration?.mimeType?.substringAfter('/')
+                ?.uppercase(Locale.ROOT)
+        val duration = controller?.duration?.takeIf { it > 0L && it != C.TIME_UNSET }
+            ?: mediaModel?.durationMs?.takeIf { it > 0L }
+        videoSubtitleText.text = listOfNotNull(
+            fileType,
+            duration?.let(::formatPlaybackTime),
+        ).joinToString(" • ")
+    }
+
+    private fun showAudioPlayerScreen() {
+        val mediaItem = controller?.currentMediaItem ?: return
+        if (mediaItem.localConfiguration?.uri == null || isVideoPlaying()) return
+        isAudioPlayerOpen = true
+        audioPlayerScreen.visibility = View.VISIBLE
+        rootContent.visibility = View.GONE
+        playerView.hideController()
+        updateAudioPlayerScreen()
+        updateMiniPlayer()
+        gestureHandler.removeCallbacks(audioProgressTicker)
+        gestureHandler.post(audioProgressTicker)
+        updateFolderControls()
+    }
+
+    private fun hideAudioPlayerScreen() {
+        if (!::audioPlayerScreen.isInitialized) return
+        isAudioPlayerOpen = false
+        audioPlayerScreen.visibility = View.GONE
+        rootContent.visibility = View.VISIBLE
+        gestureHandler.removeCallbacks(audioProgressTicker)
+        updateMiniPlayer()
+        updateFolderControls()
+    }
+
+    private fun togglePlayback() {
+        val mediaController = controller ?: return
+        if (mediaController.isPlaying) mediaController.pause() else mediaController.play()
+        updateAudioPlayerScreen()
+        updateMiniPlayer()
+    }
+
+    private fun updateAudioPlayerScreen() {
+        val mediaController = controller ?: return
+        val mediaItem = mediaController.currentMediaItem ?: return
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        if (isVideoPlaying()) return
+
+        val model = allMediaList.firstOrNull { it.uri == uri }
+        val title = mediaItem.mediaMetadata.title?.toString()
+            ?.takeIf(String::isNotBlank) ?: model?.title ?: getString(R.string.unknown_media)
+        val artist = mediaItem.mediaMetadata.artist?.toString()
+            ?.takeIf(String::isNotBlank) ?: getString(R.string.unknown_artist)
+        val format = model?.fileType?.takeIf(String::isNotBlank)
+            ?: mediaItem.localConfiguration?.mimeType?.substringAfter('/')?.uppercase(Locale.ROOT)
+            ?: getString(R.string.audio)
+        audioPlayerTitle.text = title
+        audioPlayerArtist.text = artist
+        audioPlayerFormat.text = format
+        audioPlayerToggle.setImageResource(
+            if (mediaController.isPlaying) {
+                R.drawable.ic_pause
+            } else {
+                R.drawable.ic_play
+            },
+        )
+        val nextIndex = mediaController.currentMediaItemIndex + 1
+        audioPlayerNextTrack.apply {
+            if (nextIndex in 0 until mediaController.mediaItemCount) {
+                val nextTitle = mediaController.getMediaItemAt(nextIndex).mediaMetadata.title
+                    ?.toString()
+                    ?.takeIf(String::isNotBlank)
+                    ?: getString(R.string.unknown_media)
+                text = getString(R.string.next_track_format, nextTitle)
+                visibility = View.VISIBLE
+            } else {
+                visibility = View.GONE
+            }
+        }
+        updateAudioPlayerProgress()
+    }
+
+    private fun updateAudioPlayerProgress() {
+        val mediaController = controller ?: return
+        val duration = mediaController.duration
+        val position = mediaController.currentPosition.coerceAtLeast(0L)
+        val validDuration = duration > 0L && duration != C.TIME_UNSET
+        audioPlayerPosition.text = formatPlaybackTime(position)
+        audioPlayerDuration.text =
+            if (validDuration) formatPlaybackTime(duration) else "--:--"
+        audioPlayerSeek.progress = if (validDuration) {
+            ((position.toDouble() / duration.toDouble()) * audioPlayerSeek.max)
+                .toInt().coerceIn(0, audioPlayerSeek.max)
+        } else {
+            0
+        }
+        miniPlayerProgress.progress = if (validDuration) {
+            ((position.toDouble() / duration.toDouble()) * miniPlayerProgress.max)
+                .toInt().coerceIn(0, miniPlayerProgress.max)
+        } else {
+            0
+        }
+    }
+
+    private fun updateMiniPlayer() {
+        if (!::miniPlayer.isInitialized || !::audioPlayerScreen.isInitialized) return
+        val mediaController = controller
+        val mediaItem = mediaController?.currentMediaItem
+        val uri = mediaItem?.localConfiguration?.uri
+        if (mediaController == null || mediaItem == null || uri == null || isVideoPlaying()) {
+            miniPlayer.visibility = View.GONE
+            miniArtworkUri = null
+            updateFolderControls()
+            return
+        }
+
+        val model = allMediaList.firstOrNull { it.uri == uri }
+        miniPlayerTitle.text = mediaItem.mediaMetadata.title?.toString()
+            ?.takeIf(String::isNotBlank) ?: model?.title ?: getString(R.string.unknown_media)
+        miniPlayerArtist.text = mediaItem.mediaMetadata.artist?.toString()
+            ?.takeIf(String::isNotBlank) ?: getString(R.string.unknown_artist)
+        miniPlayer.visibility = if (isAudioPlayerOpen) View.GONE else View.VISIBLE
+        miniPlayerToggle.setImageResource(
+            if (mediaController.isPlaying) {
+                R.drawable.ic_pause
+            } else {
+                R.drawable.ic_play
+            },
+        )
+        updateAudioPlayerProgress()
+        val key = uri.toString()
+        if (miniArtworkUri != key) {
+            miniArtworkUri = key
+            miniPlayerArt.setImageResource(R.drawable.ic_orbit_planet)
+            lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    MediaArtworkLoader.loadArtworkBitmap(this@MainActivity, uri, dp(48))
+                }
+                if (miniArtworkUri != key || isDestroyed) {
+                    bitmap?.recycle()
+                    return@launch
+                }
+                if (bitmap != null) {
+                    miniPlayerArt.imageTintList = null
+                    miniPlayerArt.setImageBitmap(bitmap)
+                }
+            }
+        }
+        updateFolderControls()
     }
 
     private fun connectToPlaybackService() {
@@ -736,6 +1016,16 @@ class MainActivity : AppCompatActivity() {
 
                         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                             updateAudioPlayerMetadata(mediaController.currentMediaItem)
+                        }
+
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            updateAudioPlayerScreen()
+                            updateMiniPlayer()
+                        }
+
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            updateAudioPlayerProgress()
+                            updateMiniPlayer()
                         }
 
                         override fun onPlaybackParametersChanged(
@@ -990,6 +1280,7 @@ class MainActivity : AppCompatActivity() {
             .sortedBy { it.title.lowercase(Locale.ROOT) }
         isInsideFolderView = true
         currentFolderTitle.text = currentFolder?.bucketName
+        updateMainHeader()
         mediaSearch.text?.clear()
         mediaTabs.getTabAt(TAB_FOLDER)?.select()
         updateFolderControls()
@@ -1044,21 +1335,86 @@ class MainActivity : AppCompatActivity() {
         currentFolder = null
         currentFolderMediaList = emptyList()
         mediaSearch.text?.clear()
+        updateMainHeader()
         updateFolderControls()
         renderSelectedMedia()
     }
 
     private fun updateFolderControls() {
         if (!::openFileFab.isInitialized) return
+        val folderTabSelected = mediaTabs.selectedTabPosition == TAB_FOLDER
+        if (!isFullscreen) {
+            val showVideoPlayer = !folderTabSelected && isVideoPlaying()
+            playerContainer.visibility = if (showVideoPlayer) View.VISIBLE else View.GONE
+            playerDivider.visibility = if (showVideoPlayer) View.VISIBLE else View.GONE
+        }
+        audioInfo.visibility = if (!folderTabSelected && !isFullscreen &&
+            audioCoverCard.visibility == View.VISIBLE
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        val showFolderGridAction = folderTabSelected && !isInsideFolderView && !isFullscreen
         folderToolbar.visibility =
             if (!isFullscreen && isInsideFolderView) View.VISIBLE else View.GONE
+        playAllFoldersButton.visibility =
+            if (showFolderGridAction) View.VISIBLE else View.GONE
+        openFileFab.visibility =
+            if (!isFullscreen && !folderTabSelected) View.VISIBLE else View.GONE
         openFileFab.setImageResource(
-            if (isInsideFolderView) R.drawable.ic_close else R.drawable.ic_folder_add,
+            if (isInsideFolderView) R.drawable.ic_close else R.drawable.ic_add,
         )
         openFileFab.contentDescription = getString(
             if (isInsideFolderView) R.string.leave_playlist else R.string.open_file_description,
         )
-        fullscreenBackCallback.isEnabled = isFullscreen || isInsideFolderView
+        fullscreenBackCallback.isEnabled =
+            isFullscreen || isInsideFolderView || isAudioPlayerOpen
+        updateBottomOverlays()
+    }
+
+    private fun updateBottomOverlays() {
+        if (!::miniPlayer.isInitialized || !::mediaList.isInitialized) return
+        val miniOffset = if (miniPlayer.visibility == View.VISIBLE) dp(80) else 0
+        mediaList.setPadding(
+            mediaList.paddingLeft,
+            mediaList.paddingTop,
+            mediaList.paddingRight,
+            dp(4) + bottomSystemInset + dp(96),
+        )
+        (miniPlayer.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.bottomMargin = dp(12) + bottomSystemInset
+            miniPlayer.layoutParams = params
+        }
+        (openFileFab.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.bottomMargin = dp(16) + bottomSystemInset + miniOffset
+            openFileFab.layoutParams = params
+        }
+        (playAllFoldersButton.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.bottomMargin = dp(14) + bottomSystemInset + miniOffset
+            playAllFoldersButton.layoutParams = params
+        }
+    }
+
+    private fun updateMainHeader() {
+        if (!::mainTitle.isInitialized || !::mediaTabs.isInitialized) return
+        val folderSelected = mediaTabs.selectedTabPosition == TAB_FOLDER
+        mainTitle.text = when {
+            isInsideFolderView -> currentFolder?.bucketName ?: getString(R.string.folder)
+            folderSelected -> getString(R.string.folder)
+            else -> getString(R.string.app_name)
+        }
+        mainSubtitle.text = when {
+            isInsideFolderView -> getString(R.string.folder_contents_subtitle)
+            folderSelected -> getString(R.string.internal_storage)
+            else -> getString(R.string.library_subtitle)
+        }
+        mediaSectionTitle.visibility = if (folderSelected) View.GONE else View.VISIBLE
+        if (folderSelected || isInsideFolderView) {
+            resumeCard.visibility = View.GONE
+        } else if (::resumeCard.isInitialized) {
+            updateResumeCard()
+        }
     }
 
     private fun playDocument(uri: Uri) {
@@ -1311,6 +1667,8 @@ class MainActivity : AppCompatActivity() {
         val position = preferences.getLong(PREF_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
         val duration = preferences.getLong(PREF_LAST_DURATION_MS, 0L).coerceAtLeast(0L)
         if (!enabled || uri.isNullOrBlank() || position <= 0L) {
+            resumeArtworkUri = null
+            resumeArt.setImageResource(R.drawable.ic_orbit_planet)
             resumeCard.visibility = View.GONE
             return
         }
@@ -1324,6 +1682,29 @@ class MainActivity : AppCompatActivity() {
                 .toInt().coerceIn(0, resumeProgress.max)
         } else {
             0
+        }
+        if (resumeArtworkUri != uri) {
+            resumeArtworkUri = uri
+            resumeArt.setImageResource(R.drawable.ic_orbit_planet)
+            lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    MediaArtworkLoader.loadArtworkBitmap(
+                        this@MainActivity,
+                        Uri.parse(uri),
+                        dp(48),
+                    )
+                }
+                if (resumeArtworkUri != uri || isDestroyed) {
+                    bitmap?.recycle()
+                    return@launch
+                }
+                if (bitmap == null) {
+                    resumeArt.setImageResource(R.drawable.ic_orbit_planet)
+                } else {
+                    resumeArt.imageTintList = null
+                    resumeArt.setImageBitmap(bitmap)
+                }
+            }
         }
         resumeCard.visibility = View.VISIBLE
     }
@@ -2036,10 +2417,14 @@ class MainActivity : AppCompatActivity() {
         applyResponsiveLayout()
 
         topBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
-        nowPlaying.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        nowPlaying.visibility = View.GONE
         audioInfo.visibility =
             if (!fullscreen && audioCoverCard.visibility == View.VISIBLE) View.VISIBLE else View.GONE
-        playerDivider.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        playerDivider.visibility = if (!fullscreen && playerContainer.visibility == View.VISIBLE) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
         mediaTabs.visibility = if (fullscreen) View.GONE else View.VISIBLE
         mediaSearchContainer.visibility = if (fullscreen) View.GONE else View.VISIBLE
         folderToolbar.visibility = if (!fullscreen && isInsideFolderView) View.VISIBLE else View.GONE
@@ -2125,7 +2510,7 @@ class MainActivity : AppCompatActivity() {
                 else -> R.string.aspect_fill
             },
         )
-        aspectRatioButton.text = modeLabel
+        aspectRatioButton.setImageResource(R.drawable.ic_aspect_ratio)
         aspectRatioButton.contentDescription = getString(R.string.aspect_ratio, modeLabel)
     }
 
@@ -2140,6 +2525,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSelectedMedia() {
         if (isInsideFolderView) {
+            setMediaGridMode(showFolders = false)
             displayedItems = currentFolderMediaList.filter { item ->
                 searchQuery.isBlank() || item.title.contains(searchQuery, ignoreCase = true)
             }
@@ -2155,11 +2541,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val selectedType = when (mediaTabs.selectedTabPosition) {
-            1 -> true
-            2 -> false
+            1 -> false
+            2 -> true
             else -> null
         }
         if (mediaTabs.selectedTabPosition == TAB_FOLDER) {
+            setMediaGridMode(showFolders = true)
             filteredFolderList = allMediaList
                 .groupBy(MediaItemModel::bucketId)
                 .map { (bucketId, items) ->
@@ -2182,6 +2569,7 @@ class MainActivity : AppCompatActivity() {
             updateFolderControls()
             return
         }
+        setMediaGridMode(showFolders = false)
         mediaAdapter.submitList(allMediaList, searchQuery, selectedType)
         displayedItems = mediaAdapter.filteredMediaList
         emptyState.text = scanError ?: when {
@@ -2193,6 +2581,11 @@ class MainActivity : AppCompatActivity() {
         }
         emptyState.visibility = if (displayedItems.isEmpty()) View.VISIBLE else View.GONE
         updateFolderControls()
+    }
+
+    private fun setMediaGridMode(showFolders: Boolean) {
+        val layoutManager = mediaList.layoutManager as? GridLayoutManager ?: return
+        layoutManager.spanCount = if (showFolders) 2 else 1
     }
 
     private fun showToast(message: String) {

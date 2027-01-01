@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name">Astereo</string>
     <string name="now_playing">Pilih media untuk mulai memutar</string>
+    <string name="now_playing_title">SEDANG DIPUTAR</string>
+    <string name="library_subtitle">Musikmu, satu galaksi</string>
+    <string name="previous_track">Lagu sebelumnya</string>
+    <string name="next_track">Lagu berikutnya</string>
+    <string name="folder_contents_subtitle">Isi folder</string>
     <string name="open_file">Buka file</string>
     <string name="equalizer">Equalizer</string>
     <string name="settings">Pengaturan</string>
@@ -28,7 +33,7 @@
     <string name="media_all">Semua</string>
     <string name="media_not_found">Media tidak ditemukan</string>
     <string name="folder">Folder</string>
-    <string name="internal_storage">Internal</string>
+    <string name="internal_storage">Penyimpanan internal</string>
     <string name="no_folders">Tidak ada folder media.</string>
     <string name="no_folder_media">Folder ini tidak memiliki media.</string>
     <string name="folder_back">Kembali ke daftar folder</string>
@@ -41,6 +46,25 @@
     <string name="open_file_description">Buka File</string>
     <string name="parametric_equalizer">Parametric Equalizer</string>
     <string name="peq_description">Pengaturan equalizer tersimpan di perangkat</string>
+    <string name="peq_filter_label">Tipe filter</string>
+    <string name="peq_filter_peaking">Peaking (Bell)</string>
+    <string name="peq_filter_low_shelf">Low Shelf</string>
+    <string name="peq_filter_high_shelf">High Shelf</string>
+    <string name="peq_filter_band_pass">Band Pass</string>
+    <string name="peq_filter_low_pass">Low Pass</string>
+    <string name="peq_filter_high_pass">High Pass</string>
+    <string name="peq_filter_all_pass">All Pass</string>
+    <string name="peq_filter_peaking_hint">Atur frekuensi tertentu</string>
+    <string name="peq_filter_low_shelf_hint">Atur frekuensi rendah</string>
+    <string name="peq_filter_high_shelf_hint">Atur frekuensi tinggi</string>
+    <string name="peq_filter_band_pass_hint">Biarkan rentang frekuensi tertentu</string>
+    <string name="peq_filter_low_pass_hint">Batasi frekuensi di atas titik potong</string>
+    <string name="peq_filter_high_pass_hint">Batasi frekuensi di bawah titik potong</string>
+    <string name="peq_filter_all_pass_hint">Ubah fase tanpa mengubah amplitudo</string>
+    <string name="peq_active_filter_summary">%1$s • %2$s</string>
+    <string name="peq_status_enabled">PEQ aktif</string>
+    <string name="peq_status_disabled">PEQ nonaktif</string>
+    <string name="settings_peq_summary">%1$s • %2$s</string>
     <string name="peq_on">PEQ aktif</string>
     <string name="preset">Preset</string>
     <string name="preamp">Pre-amp</string>
@@ -85,6 +109,8 @@
     <string name="audio">Audio</string>
     <string name="video">Video</string>
     <string name="unknown_media">Media</string>
+    <string name="unknown_artist">Artis tidak diketahui</string>
+    <string name="next_track_format">Berikutnya · %1$s</string>
     <string name="equalizer_reset">Atur ulang</string>
     <string name="close">Tutup</string>
     <string name="aspect_ratio">Aspect ratio: %1$s</string>

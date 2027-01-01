@@ -30,20 +30,50 @@
             android:padding="12dp"
             android:src="@drawable/ic_player_back" />
 
-        <TextView
-            android:id="@+id/tv_video_title"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#99000000"
-            android:shadowDy="1"
-            android:shadowRadius="4"
-            android:textColor="@color/white"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_video_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#99000000"
+                android:shadowDy="1"
+                android:shadowRadius="4"
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_video_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#99000000"
+                android:shadowDy="1"
+                android:shadowRadius="4"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_aspect_ratio"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_player_icon_ripple"
+            android:contentDescription="@string/aspect_ratio_description"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:padding="13dp"
+            android:src="@drawable/ic_aspect_ratio"
+            android:tint="@color/white" />
 
         <ImageButton
             android:id="@+id/btn_track_selector"
@@ -89,7 +119,7 @@
             android:minWidth="56dp"
             android:minHeight="56dp"
             android:padding="10dp"
-            android:src="@android:drawable/ic_media_rew"
+            android:src="@drawable/ic_skip_previous"
             android:tint="@color/white" />
 
         <ImageButton
@@ -97,13 +127,13 @@
             android:layout_width="68dp"
             android:layout_height="68dp"
             android:layout_marginHorizontal="20dp"
-            android:background="@drawable/bg_glass_circle"
+            android:background="@drawable/bg_gradient_circle"
             android:contentDescription="@string/play_pause"
             android:minWidth="68dp"
             android:minHeight="68dp"
-            android:padding="16dp"
-            android:src="@android:drawable/ic_media_play"
-            android:tint="@color/white" />
+            android:padding="18dp"
+            android:src="@drawable/ic_play"
+            android:tint="@color/black" />
 
         <ImageButton
             android:id="@id/exo_ffwd"
@@ -114,7 +144,7 @@
             android:minWidth="56dp"
             android:minHeight="56dp"
             android:padding="10dp"
-            android:src="@android:drawable/ic_media_ff"
+            android:src="@drawable/ic_skip_next"
             android:tint="@color/white" />
     </LinearLayout>
 
@@ -187,7 +217,7 @@
             android:minWidth="48dp"
             android:minHeight="48dp"
             android:padding="13dp"
-            android:src="@android:drawable/ic_lock_idle_lock"
+            android:src="@drawable/ic_lock"
             android:tint="@color/white" />
 
         <TextView
@@ -212,24 +242,6 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/btn_aspect_ratio"
-            android:layout_width="88dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_glass_pill"
-            android:clickable="true"
-            android:contentDescription="@string/aspect_ratio_description"
-            android:focusable="true"
-            android:gravity="center"
-            android:minWidth="88dp"
-            android:minHeight="48dp"
-            android:paddingHorizontal="12dp"
-            android:text="@string/aspect_fit"
-            android:textAllCaps="false"
-            android:textColor="@color/white"
-            android:textSize="12sp" />
 
         <ImageButton
             android:id="@id/exo_fullscreen"

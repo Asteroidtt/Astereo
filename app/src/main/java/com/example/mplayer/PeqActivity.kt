@@ -32,12 +32,14 @@ class PeqActivity : AppCompatActivity() {
     }
     private val bands = mutableListOf<PeqBandModel>()
     private lateinit var presetSpinner: Spinner
+    private lateinit var filterSpinner: Spinner
     private lateinit var curveView: PeqCurveView
     private lateinit var globalGainSlider: SeekBar
     private lateinit var globalGainValue: TextView
     private lateinit var bandCard: MaterialCardView
     private lateinit var activeBandTitle: TextView
     private lateinit var activeBandSummary: TextView
+    private lateinit var filterDescription: TextView
     private lateinit var bandSelector: LinearLayout
     private lateinit var filterContainer: LinearLayout
     private lateinit var gainSlider: SeekBar
@@ -53,6 +55,8 @@ class PeqActivity : AppCompatActivity() {
     private var bindingControls = false
     private val bandButtons = mutableListOf<MaterialButton>()
     private val filterButtons = mutableListOf<MaterialButton>()
+    private val presetButtons = mutableListOf<Pair<Int, MaterialButton>>()
+    private var updatingFilter = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +69,7 @@ class PeqActivity : AppCompatActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContentView(R.layout.dialog_peq)
+        findViewById<View>(R.id.peq_scroll_root).background = GalaxyBackgroundDrawable()
 
         val root = findViewById<View>(R.id.peq_root)
         val basePaddingLeft = root.paddingLeft
@@ -90,6 +95,7 @@ class PeqActivity : AppCompatActivity() {
         loadSavedValues()
         presetSpinner = findViewById(R.id.peq_preset)
         setupPresetSpinner()
+        setupPresetButtons()
 
         curveView = findViewById(R.id.peq_curve)
         curveView.setBands(bands, activeBandIndex)
@@ -104,6 +110,7 @@ class PeqActivity : AppCompatActivity() {
         }
         curveView.onActiveBandChanged = ::setActiveBand
 
+        setupFilterSpinner()
         setupGlobalGain()
         setupBandControls()
 
@@ -181,6 +188,53 @@ class PeqActivity : AppCompatActivity() {
             }
     }
 
+    private fun setupPresetButtons() {
+        listOf(
+                PRESET_FLAT to R.id.peq_preset_flat,
+                PRESET_BASS to R.id.peq_preset_bass,
+                PRESET_VOCAL to R.id.peq_preset_vocal,
+                PRESET_TREBLE to R.id.peq_preset_treble,
+        ).forEach { (preset, viewId) ->
+            val button = findViewById<MaterialButton>(viewId)
+            button.setOnClickListener { applyPreset(preset) }
+            presetButtons += preset to button
+        }
+        updatePresetButtons()
+    }
+
+    private fun setupFilterSpinner() {
+        filterSpinner = findViewById(R.id.peq_filter_spinner)
+        filterSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            PeqFilterType.entries.map { getString(it.labelResId) },
+        ).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        filterSpinner.onItemSelectedListener =
+            object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long,
+                ) {
+                    if (!updatingFilter && position in PeqFilterType.entries.indices &&
+                        activeBandIndex in bands.indices
+                    ) {
+                        updateBand(
+                            activeBandIndex,
+                            bands[activeBandIndex].copy(
+                                filterType = PeqFilterType.entries[position],
+                            ),
+                        )
+                    }
+                }
+            }
+    }
+
     private fun setupGlobalGain() {
         globalGainSlider = findViewById(R.id.peq_preamp)
         globalGainValue = findViewById(R.id.peq_preamp_value)
@@ -204,6 +258,7 @@ class PeqActivity : AppCompatActivity() {
         bandCard = findViewById(R.id.peq_band_card)
         activeBandTitle = findViewById(R.id.peq_active_band_title)
         activeBandSummary = findViewById(R.id.peq_active_band_summary)
+        filterDescription = findViewById(R.id.peq_filter_description)
         bandSelector = findViewById(R.id.peq_band_container)
         filterContainer = findViewById(R.id.peq_filter_container)
         gainSlider = findViewById(R.id.peq_band_gain_slider)
@@ -250,7 +305,7 @@ class PeqActivity : AppCompatActivity() {
         filterButtons.clear()
         PeqFilterType.entries.forEach { filter ->
             val button = MaterialButton(this).apply {
-                text = filter.label
+                text = getString(filter.labelResId)
                 textSize = 13f
                 isAllCaps = false
                 minWidth = dp(44)
@@ -372,11 +427,19 @@ class PeqActivity : AppCompatActivity() {
         bindingControls = false
 
         activeBandTitle.text = getString(R.string.peq_band_number, band.index)
-        activeBandSummary.text = "${band.filterType.label} • ${formatFrequencyLabel(band.freqHz)}"
+        activeBandSummary.text = getString(
+            R.string.peq_active_filter_summary,
+            getString(band.filterType.labelResId),
+            formatFrequencyLabel(band.freqHz),
+        )
+        filterDescription.setText(band.filterType.descriptionResId)
         gainValue.text = "${formatDb(band.gainDb)} dB"
         frequencyValue.text = formatFrequencyLabel(band.freqHz)
         qValue.text = formatDecimal(band.qFactor, 2)
 
+        updatingFilter = true
+        filterSpinner.setSelection(PeqFilterType.entries.indexOf(band.filterType), false)
+        updatingFilter = false
         filterButtons.forEachIndexed { index, button ->
             val selected = PeqFilterType.entries[index] == band.filterType
             button.backgroundTintList = ColorStateList.valueOf(
@@ -478,6 +541,22 @@ class PeqActivity : AppCompatActivity() {
         updatingPreset = true
         presetSpinner.setSelection(preset, false)
         updatingPreset = false
+        updatePresetButtons()
+    }
+
+    private fun updatePresetButtons() {
+        presetButtons.forEach { (preset, button) ->
+            val selected = selectedPreset == preset
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (selected) R.color.accent else R.color.surface),
+            )
+            button.strokeColor = ColorStateList.valueOf(
+                getColor(if (selected) R.color.accent_cyan else R.color.surface_outline),
+            )
+            button.setTextColor(
+                getColor(if (selected) R.color.black else R.color.text_secondary),
+            )
+        }
     }
 
     private fun updateControlsEnabled(view: ViewGroup, enabled: Boolean) {

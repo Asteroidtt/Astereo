@@ -1,13 +1,13 @@
 package com.example.mplayer
 
-enum class PeqFilterType(val label: String) {
-    P("P"),
-    LS("LS"),
-    HS("HS"),
-    BP("BP"),
-    LP("LP"),
-    HP("HP"),
-    AP("AP"),
+enum class PeqFilterType(val labelResId: Int, val descriptionResId: Int) {
+    P(R.string.peq_filter_peaking, R.string.peq_filter_peaking_hint),
+    LS(R.string.peq_filter_low_shelf, R.string.peq_filter_low_shelf_hint),
+    HS(R.string.peq_filter_high_shelf, R.string.peq_filter_high_shelf_hint),
+    BP(R.string.peq_filter_band_pass, R.string.peq_filter_band_pass_hint),
+    LP(R.string.peq_filter_low_pass, R.string.peq_filter_low_pass_hint),
+    HP(R.string.peq_filter_high_pass, R.string.peq_filter_high_pass_hint),
+    AP(R.string.peq_filter_all_pass, R.string.peq_filter_all_pass_hint),
 }
 
 data class PeqBandModel(

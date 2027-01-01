@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#000000</color>
+    <color name="black">#050B18</color>
     <color name="white">#F8FAFC</color>
-    <color name="accent">#2563EB</color>
-    <color name="accent_cyan">#38BDF8</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="surface">#10141D</color>
-    <color name="surface_outline">#1E293B</color>
-    <color name="accent_ripple">#3338BDF8</color>
-    <color name="peq_node_inactive">#64748B</color>
+    <color name="accent">#7BAEFF</color>
+    <color name="accent_cyan">#55DDF5</color>
+    <color name="accent_pink">#F279C8</color>
+    <color name="accent_violet">#9A7BFF</color>
+    <color name="accent_orange">#FF9D59</color>
+    <color name="accent_green">#43D6B0</color>
+    <color name="accent_yellow">#FFD84D</color>
+    <color name="folder_cyan">#66D9FF</color>
+    <color name="folder_pink">#F174C5</color>
+    <color name="folder_orange">#FF9B53</color>
+    <color name="folder_green">#43D6B0</color>
+    <color name="folder_yellow">#FFD84D</color>
+    <color name="text_secondary">#9BAAC5</color>
+    <color name="surface">#111B32</color>
+    <color name="surface_outline">#293856</color>
+    <color name="accent_ripple">#3355DDF5</color>
+    <color name="peq_node_inactive">#667A9D</color>
 </resources>
